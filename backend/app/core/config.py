@@ -179,6 +179,8 @@ class Settings(BaseSettings):
     TWILIO_PHONE_NUMBER: Optional[str] = None
     TWILIO_TO_PHONE_NUMBER: Optional[str] = None
     TWILIO_CALL_URL: Optional[str] = None
+    TWILIO_WEBHOOK_URL: Optional[str] = None
+    PUBLIC_URL: Optional[str] = None
 
     # Exotel Telephony Settings (India Cloud Telephony)
     EXOTEL_API_KEY: Optional[str] = None

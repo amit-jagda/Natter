@@ -168,3 +168,20 @@ async def test_initiate_outbound_call_trial_unverified_error_mock_httpx():
         assert result["status"] == "failed"
         assert result["status_code"] == 422
         assert "verified recipient" in result["error"]
+
+
+@pytest.mark.asyncio
+async def test_twilio_turn_endpoint_connects_to_ai_agent():
+    """Verify POST /api/v1/telephony/twilio/turn executes conversation orchestrator turn."""
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        resp = await client.post(
+            "/api/v1/telephony/twilio/turn?call_id=c_ai_test",
+            data={"SpeechResult": "I need an appointment with cardiology tomorrow"},
+        )
+        assert resp.status_code == 200
+        assert "application/xml" in resp.headers.get("content-type", "")
+        assert "<Response>" in resp.text
+        assert '<Gather input="speech"' in resp.text

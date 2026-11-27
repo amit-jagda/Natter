@@ -12,15 +12,20 @@ from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.llm.factory import get_llm_gateway
 from app.api.deps import get_current_tenant, get_current_user
 from app.core.config import settings
+from app.database.session import get_db
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.services.conversation.orchestrator import conversation_orchestrator
 from app.services.exotel_service import exotel_service
 from app.services.livekit_service import livekit_telephony_service
 from app.services.session_store import session_store
+from app.services.tools.healthcare_tools import healthcare_tool_registry
 from app.services.twilio_service import twilio_service
 
 logger = logging.getLogger(__name__)
@@ -270,15 +275,26 @@ async def dispatch_twilio_call(
     return result
 
 
-@router.post("/twilio/twiml", summary="Twilio initial greeting TwiML webhook")
+@router.api_route("/twilio/twiml", methods=["GET", "POST"], summary="Twilio initial greeting TwiML webhook")
 async def get_initial_twiml(
     request: Request,
     call_id: str = Query(...),
     patient_name: str = Query("Patient"),
     hospital_name: str = Query("Hospital"),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Provides initial TwiML greeting with speech gather when patient answers the call."""
     base_url = str(request.base_url).rstrip("/")
+    try:
+        t_res = await db.execute(
+            select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.created_at.asc()).limit(1)
+        )
+        active_t = t_res.scalar_one_or_none()
+        if active_t and active_t.name:
+            hospital_name = active_t.name
+    except Exception:
+        pass
+
     xml_content = twilio_service.generate_initial_twiml(
         call_id=call_id,
         patient_name=patient_name,
@@ -288,30 +304,61 @@ async def get_initial_twiml(
     return Response(content=xml_content, media_type="application/xml")
 
 
-@router.post("/twilio/turn", summary="Twilio Speech gathering turn webhook")
+@router.api_route("/twilio/turn", methods=["GET", "POST"], summary="Twilio Speech gathering turn webhook")
 async def process_twilio_turn(
     request: Request,
     call_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Processes spoken speech from patient, queries LLM, and responds with audio via TwiML."""
+    """Processes spoken speech from patient, queries AI voice agent with healthcare tools, and responds with audio via TwiML."""
     base_url = str(request.base_url).rstrip("/")
-    form_data = await request.form()
-    speech_result = str(form_data.get("SpeechResult", "")).strip()
+    try:
+        form_data = await request.form()
+        speech_result = str(form_data.get("SpeechResult", "")).strip()
+    except Exception:
+        speech_result = ""
 
     session = session_store.get_or_create_session(call_id)
     if speech_result:
         session.add_message("user", speech_result)
 
+    bot_reply = "Thank you for contacting our hospital. How can I help you today?"
+    is_closing = False
+
     try:
-        llm = get_llm_gateway()
-        llm_res = await llm.generate_response(session.get_messages())
-        bot_reply = llm_res.text.strip()
+        t_res = await db.execute(
+            select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.created_at.asc()).limit(1)
+        )
+        active_t = t_res.scalar_one_or_none()
+        tenant_id = str(active_t.id) if active_t else "default"
+
+        if speech_result:
+            turn_result = await conversation_orchestrator.execute_turn(
+                transcript=speech_result,
+                session_id=call_id,
+                tenant_id=tenant_id,
+                caller_number="caller",
+                language="en",
+                tool_registry=healthcare_tool_registry,
+                db=db,
+            )
+            bot_reply = turn_result.response_text.strip()
+            is_closing = (
+                turn_result.action_signal == "call_completed"
+                or any(w in speech_result.lower() for w in ["bye", "goodbye", "done", "no thank you", "thank you bye"])
+            )
+        else:
+            bot_reply = "I did not catch that clearly. Could you please repeat how our care team can help you?"
     except Exception as exc:
-        logger.warning(f"Twilio LLM fallback triggered: {exc}")
-        bot_reply = "Thank you for sharing your feedback with our hospital care team. Is there anything else we can assist you with?"
+        logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
+        try:
+            llm = get_llm_gateway()
+            llm_res = await llm.generate_response(session.get_messages())
+            bot_reply = llm_res.text.strip()
+        except Exception:
+            bot_reply = "Thank you for calling. Our hospital receptionist is available to assist you with appointment bookings and doctor schedules."
 
     session.add_message("assistant", bot_reply)
-    is_closing = any(w in speech_result.lower() for w in ["bye", "thank you", "thanks", "done", "no"])
     xml_content = twilio_service.generate_turn_twiml(
         call_id=call_id,
         bot_reply=bot_reply,

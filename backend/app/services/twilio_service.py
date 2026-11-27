@@ -99,24 +99,35 @@ class TwilioTelephonyService:
 
         # Dispatch real phone call to Twilio REST API
         twilio_url = f"https://api.twilio.com/2010-04-01/Accounts/{self.account_sid}/Calls.json"
-        target_call_url = (
-            call_url
-            or self.default_call_url
-            or settings.TWILIO_CALL_URL
-            or (
-                f"{callback_base_url}/api/v1/telephony/twilio/twiml?"
-                f"call_id={call_id}&patient_name={quote_plus(patient_name)}&hospital_name={quote_plus(hospital_name)}"
-            )
+
+        # Resolve public webhook base URL for Twilio cloud to reach our AI Voice Agent
+        webhook_base = (
+            getattr(settings, "TWILIO_WEBHOOK_URL", None)
+            or getattr(settings, "PUBLIC_URL", None)
+            or callback_base_url
+        ).rstrip("/")
+
+        ai_agent_twiml_url = (
+            f"{webhook_base}/api/v1/telephony/twilio/twiml?"
+            f"call_id={call_id}&patient_name={quote_plus(patient_name)}&hospital_name={quote_plus(hospital_name)}"
         )
+
+        configured_call_url = call_url or self.default_call_url or settings.TWILIO_CALL_URL
+        # If user explicitly configured an external URL (that isn't the dummy template), respect it; otherwise connect to our AI Voice Agent
+        if configured_call_url and "Template/voice_speech_recognition" not in configured_call_url:
+            target_call_url = configured_call_url
+        else:
+            target_call_url = ai_agent_twiml_url
 
         data = {
             "To": to_e164,
             "From": from_e164,
             "Url": target_call_url,
+            "Method": "POST",
         }
-        if target_call_url.startswith(callback_base_url):
-            data["Method"] = "POST"
-            data["StatusCallback"] = f"{callback_base_url}/api/v1/telephony/twilio/status-callback?call_id={call_id}"
+        if "/api/v1/telephony/twilio" in target_call_url:
+            data["StatusCallback"] = f"{webhook_base}/api/v1/telephony/twilio/status-callback?call_id={call_id}"
+            data["StatusCallbackMethod"] = "POST"
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
