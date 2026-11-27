@@ -924,6 +924,18 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
         </button>
       </div>
 
+      {/* Quick Twilio Call to .env Phone Button */}
+      <button
+        type="button"
+        onClick={handleTwilioCall}
+        disabled={isDialingTwilio}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-sm shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50"
+        title="Directly call +919328291692 via Twilio"
+      >
+        {isDialingTwilio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneCall className="h-3.5 w-3.5" />}
+        <span>{isDialingTwilio ? "Dialing..." : "Call 9328291692"}</span>
+      </button>
+
       {/* Reset Context */}
       <button
         type="button"
@@ -1109,11 +1121,11 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
                     type="button"
                     onClick={handleTwilioCall}
                     disabled={isDialingTwilio}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#6d28d9] to-[#9333ea] hover:brightness-105 text-white font-bold text-sm shadow-md shadow-purple-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/30 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                     title="Dispatch Real Cellular Call via Twilio to your phone (+919328291692)"
                   >
                     {isDialingTwilio ? <Loader2 className="h-5 w-5 animate-spin" /> : <PhoneCall className="h-5 w-5" />}
-                    <span>{isDialingTwilio ? "Dialing..." : "Call My Phone (Twilio)"}</span>
+                    <span>{isDialingTwilio ? "Dialing +919328291692..." : "Call +91 93282 91692 (Twilio)"}</span>
                   </button>
                 </>
               ) : (

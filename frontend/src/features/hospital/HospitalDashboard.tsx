@@ -137,11 +137,31 @@ export const HospitalDashboard: React.FC = () => {
   // Toast State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [headerActionsPortalNode, setHeaderActionsPortalNode] = useState<HTMLElement | null>(null);
+  const [isCallingTwilioDirect, setIsCallingTwilioDirect] = useState<boolean>(false);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage(null);
-    }, 2400);
+    }, 3500);
+  };
+
+  const handleDirectTwilioCall = async () => {
+    setIsCallingTwilioDirect(true);
+    try {
+      const res = await apiClient.post<any>("/api/v1/telephony/twilio/direct-call");
+      if (res.status === "queued") {
+        showToast(`📞 Twilio call dispatched to ${res.patient_phone || "+919328291692"}! (SID: ${res.twilio_sid || "queued"})`);
+      } else {
+        const errorMsg = res.error || res.message || "Failed to trigger call";
+        alert(`Twilio Call Error:\n${errorMsg}`);
+      }
+    } catch (err: any) {
+      const errorMsg = err?.response?.data?.detail || err?.message || "Failed to trigger call";
+      alert(`Twilio Call Error:\n${errorMsg}`);
+    } finally {
+      setIsCallingTwilioDirect(false);
+    }
   };
 
   // Doctor Add/Edit Modal State
@@ -1267,6 +1287,22 @@ export const HospitalDashboard: React.FC = () => {
                   <Phone className="h-3.5 w-3.5" />
                   <span>Test voice agent</span>
                 </button>
+
+                {/* Direct Twilio Call to .env (+919328291692) */}
+                <button
+                  type="button"
+                  onClick={handleDirectTwilioCall}
+                  disabled={isCallingTwilioDirect}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  title="Call .env phone (+91 93282 91692) via Twilio"
+                >
+                  {isCallingTwilioDirect ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PhoneCall className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isCallingTwilioDirect ? "Dialing..." : "Call 9328291692"}</span>
+                </button>
               </div>
             </header>
           ) : (
@@ -1345,14 +1381,32 @@ export const HospitalDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* Portal Target for Patient, User, Voice, and Analytics Tab Main Header Actions */}
-              {(activeTab === "patients" || activeTab === "users" || activeTab === "voice" || activeTab === "analytics") && (
-                <div
-                  ref={setHeaderActionsPortalNode}
-                  id="header-actions-portal"
-                  className="flex items-center gap-2 sm:gap-3 flex-wrap"
-                />
-              )}
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                {/* Direct Twilio Call to .env (+919328291692) */}
+                <button
+                  type="button"
+                  onClick={handleDirectTwilioCall}
+                  disabled={isCallingTwilioDirect}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  title="Call .env phone (+91 93282 91692) via Twilio"
+                >
+                  {isCallingTwilioDirect ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PhoneCall className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isCallingTwilioDirect ? "Dialing..." : "Call 9328291692"}</span>
+                </button>
+
+                {/* Portal Target for Patient, User, Voice, and Analytics Tab Main Header Actions */}
+                {(activeTab === "patients" || activeTab === "users" || activeTab === "voice" || activeTab === "analytics") && (
+                  <div
+                    ref={setHeaderActionsPortalNode}
+                    id="header-actions-portal"
+                    className="flex items-center gap-2 sm:gap-3 flex-wrap"
+                  />
+                )}
+              </div>
 
               {/* Main Header Right Side Actions: Profile Tab */}
               {activeTab === "profile" && (
