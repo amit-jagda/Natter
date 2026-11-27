@@ -7,7 +7,7 @@ and displaying the hospital's registered phone number as Caller ID.
 
 import logging
 import uuid
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from urllib.parse import quote_plus
 
 import httpx
@@ -37,6 +37,8 @@ class TwilioTelephonyService:
         self.account_sid = settings.TWILIO_ACCOUNT_SID
         self.auth_token = settings.TWILIO_AUTH_TOKEN
         self.default_phone = settings.TWILIO_PHONE_NUMBER
+        self.default_to_phone = settings.TWILIO_TO_PHONE_NUMBER
+        self.default_call_url = settings.TWILIO_CALL_URL
         self._active_calls: Dict[str, Dict[str, Any]] = {}
 
     @property
@@ -46,16 +48,19 @@ class TwilioTelephonyService:
 
     async def initiate_outbound_call(
         self,
-        to_phone: str,
-        from_phone: str,
-        patient_name: str,
+        to_phone: Optional[str] = None,
+        from_phone: Optional[str] = None,
+        patient_name: str = "Patient",
         hospital_name: str = "Hospital",
         callback_base_url: str = "http://localhost:8000",
+        call_url: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Dispatches an outbound phone call via Twilio to the patient."""
         call_id = f"tw_{uuid.uuid4().hex[:10]}"
-        to_e164 = format_e164(to_phone)
-        from_e164 = format_e164(self.default_phone or from_phone)
+        raw_to = to_phone or self.default_to_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+        raw_from = from_phone or self.default_phone or settings.TWILIO_PHONE_NUMBER or "+17372508034"
+        to_e164 = format_e164(raw_to)
+        from_e164 = format_e164(raw_from)
 
         # Store session
         app_session = session_store.get_or_create_session(call_id)
@@ -94,18 +99,24 @@ class TwilioTelephonyService:
 
         # Dispatch real phone call to Twilio REST API
         twilio_url = f"https://api.twilio.com/2010-04-01/Accounts/{self.account_sid}/Calls.json"
-        twiml_url = (
-            f"{callback_base_url}/api/v1/telephony/twilio/twiml?"
-            f"call_id={call_id}&patient_name={quote_plus(patient_name)}&hospital_name={quote_plus(hospital_name)}"
+        target_call_url = (
+            call_url
+            or self.default_call_url
+            or settings.TWILIO_CALL_URL
+            or (
+                f"{callback_base_url}/api/v1/telephony/twilio/twiml?"
+                f"call_id={call_id}&patient_name={quote_plus(patient_name)}&hospital_name={quote_plus(hospital_name)}"
+            )
         )
 
         data = {
             "To": to_e164,
             "From": from_e164,
-            "Url": twiml_url,
-            "Method": "POST",
-            "StatusCallback": f"{callback_base_url}/api/v1/telephony/twilio/status-callback?call_id={call_id}",
+            "Url": target_call_url,
         }
+        if target_call_url.startswith(callback_base_url):
+            data["Method"] = "POST"
+            data["StatusCallback"] = f"{callback_base_url}/api/v1/telephony/twilio/status-callback?call_id={call_id}"
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
@@ -119,7 +130,8 @@ class TwilioTelephonyService:
                     twilio_call_sid = json_data.get("sid", "")
                     call_record["twilio_sid"] = twilio_call_sid
                     call_record["status"] = json_data.get("status", "queued")
-                    logger.info(f"Twilio call successfully queued: {twilio_call_sid} to {to_e164}")
+                    call_record["target_url"] = target_call_url
+                    logger.info(f"Twilio call successfully queued: {twilio_call_sid} from {from_e164} to {to_e164}")
                     return {
                         **call_record,
                         "configured": True,
@@ -134,14 +146,6 @@ class TwilioTelephonyService:
                     except Exception:
                         pass
 
-                    logger.error(f"Twilio API Error ({res.status_code}): {error_msg}")
-                    return {
-                        **call_record,
-                        "configured": True,
-                        "status": "failed",
-                        "error": error_msg,
-                        "status_code": res.status_code,
-                    }
                     logger.error(f"Twilio API Error ({res.status_code}): {error_msg}")
                     return {
                         **call_record,

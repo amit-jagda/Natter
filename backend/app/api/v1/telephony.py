@@ -206,9 +206,10 @@ async def process_telephony_turn(
 
 
 class TwilioCallRequest(BaseModel):
-    patient_name: str = Field(..., description="Full name of the patient")
-    patient_phone: str = Field(..., description="Mobile number of the patient")
-    hospital_phone: Optional[str] = Field(None, description="Hospital caller ID phone number")
+    patient_name: Optional[str] = Field("Patient", description="Full name of the patient")
+    patient_phone: Optional[str] = Field(None, description="Mobile number of the patient (defaults to TWILIO_TO_PHONE_NUMBER from .env)")
+    hospital_phone: Optional[str] = Field(None, description="Hospital caller ID phone number (defaults to TWILIO_PHONE_NUMBER from .env)")
+    call_url: Optional[str] = Field(None, description="Custom Twilio webhook URL (defaults to TWILIO_CALL_URL from .env)")
 
 
 @router.get("/twilio/config-status", summary="Check Twilio configuration status")
@@ -218,31 +219,53 @@ async def get_twilio_status() -> Dict[str, Any]:
         "configured": twilio_service.is_configured,
         "account_sid_present": bool(twilio_service.account_sid),
         "auth_token_present": bool(twilio_service.auth_token),
-        "phone_number": twilio_service.default_phone or "Not configured (will use hospital SIM caller ID)",
+        "from_phone_number": twilio_service.default_phone or "Not configured",
+        "to_phone_number": twilio_service.default_to_phone or settings.TWILIO_TO_PHONE_NUMBER or "Not configured",
+        "call_url": twilio_service.default_call_url or settings.TWILIO_CALL_URL or "Default TwiML",
     }
+
+
+@router.post("/twilio/direct-call", summary="Directly initiate Twilio outbound call using .env parameters")
+async def direct_twilio_call(
+    request: Request,
+    to_phone: Optional[str] = Query(None, description="Optional recipient phone number override"),
+) -> Dict[str, Any]:
+    """Directly triggers outbound Twilio call using environment configuration."""
+    base_url = str(request.base_url).rstrip("/")
+    return await twilio_service.initiate_outbound_call(
+        to_phone=to_phone or settings.TWILIO_TO_PHONE_NUMBER,
+        from_phone=settings.TWILIO_PHONE_NUMBER,
+        patient_name="Patient",
+        hospital_name="Hospital",
+        callback_base_url=base_url,
+        call_url=settings.TWILIO_CALL_URL,
+    )
 
 
 @router.post("/twilio/call", summary="Dispatch real outbound phone call via Twilio to patient")
 async def dispatch_twilio_call(
-    payload: TwilioCallRequest,
     request: Request,
+    payload: Optional[TwilioCallRequest] = None,
     tenant: Tenant = Depends(get_current_tenant),
 ) -> Dict[str, Any]:
     """Places an outbound telephone call to the patient's real phone via Twilio."""
-    hospital_number = (payload.hospital_phone or tenant.phone_number or "").strip()
-    if not hospital_number:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Hospital phone number is not configured in Hospital Profile. Please configure your hospital phone number before making calls.",
-        )
+    payload_obj = payload or TwilioCallRequest()
+    target_to = payload_obj.patient_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+    hospital_number = (
+        payload_obj.hospital_phone
+        or (tenant.phone_number if tenant else None)
+        or settings.TWILIO_PHONE_NUMBER
+        or "+17372508034"
+    ).strip()
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = str(request.base_url).rstrip("/") if request else "http://localhost:8000"
     result = await twilio_service.initiate_outbound_call(
-        to_phone=payload.patient_phone,
+        to_phone=target_to,
         from_phone=hospital_number,
-        patient_name=payload.patient_name,
-        hospital_name=tenant.name or "Hospital",
+        patient_name=payload_obj.patient_name or "Patient",
+        hospital_name=(tenant.name if tenant else "Hospital"),
         callback_base_url=base_url,
+        call_url=payload_obj.call_url or settings.TWILIO_CALL_URL,
     )
     return result
 
@@ -312,10 +335,11 @@ async def twilio_status_callback(
 
 
 class UnifiedCallRequest(BaseModel):
-    patient_name: str = Field(..., description="Full name of the patient")
-    patient_phone: str = Field(..., description="Mobile number of the patient")
+    patient_name: Optional[str] = Field("Patient", description="Full name of the patient")
+    patient_phone: Optional[str] = Field(None, description="Mobile number of the patient (defaults to TWILIO_TO_PHONE_NUMBER in .env)")
     hospital_phone: Optional[str] = Field(None, description="Hospital caller ID phone number")
     provider: Optional[str] = Field(None, description="Optional override provider ('twilio' or 'exotel')")
+    call_url: Optional[str] = Field(None, description="Optional custom webhook or template URL")
 
 
 @router.get("/provider-status", summary="Get status of all configured telephony providers")
@@ -329,6 +353,8 @@ async def get_telephony_providers_status() -> Dict[str, Any]:
             "configured": twilio_service.is_configured,
             "account_sid_present": bool(twilio_service.account_sid),
             "phone_number": twilio_service.default_phone or "Will use hospital caller ID",
+            "to_phone_number": settings.TWILIO_TO_PHONE_NUMBER or "+919328291692",
+            "call_url": settings.TWILIO_CALL_URL,
         },
         "exotel": {
             "configured": exotel_service.is_configured,
@@ -346,33 +372,36 @@ async def dispatch_unified_call(
     tenant: Tenant = Depends(get_current_tenant),
 ) -> Dict[str, Any]:
     """Dynamically routes call to Twilio or Exotel based on CALLING_PROVIDER in .env."""
-    hospital_number = (payload.hospital_phone or tenant.phone_number or "").strip()
-    if not hospital_number:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Hospital phone number is not configured in Hospital Profile. Please configure your hospital phone number before making calls.",
-        )
+    target_to = payload.patient_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+    hospital_number = (
+        payload.hospital_phone
+        or (tenant.phone_number if tenant else None)
+        or settings.TWILIO_PHONE_NUMBER
+        or "+17372508034"
+    ).strip()
 
     base_url = str(request.base_url).rstrip("/")
     target_provider = (payload.provider or settings.ACTIVE_CALLING_PROVIDER).strip().lower()
+    patient_name = payload.patient_name or "Patient"
 
     if target_provider == "exotel":
-        logger.info(f"Routing outbound call to Exotel for patient {payload.patient_name} ({payload.patient_phone})")
+        logger.info(f"Routing outbound call to Exotel for patient {patient_name} ({target_to})")
         return await exotel_service.initiate_outbound_call(
-            to_phone=payload.patient_phone,
+            to_phone=target_to,
             from_phone=hospital_number,
-            patient_name=payload.patient_name,
+            patient_name=patient_name,
             hospital_name=tenant.name or "Hospital",
             callback_base_url=base_url,
         )
     else:
-        logger.info(f"Routing outbound call to Twilio for patient {payload.patient_name} ({payload.patient_phone})")
+        logger.info(f"Routing outbound call to Twilio for patient {patient_name} ({target_to})")
         return await twilio_service.initiate_outbound_call(
-            to_phone=payload.patient_phone,
+            to_phone=target_to,
             from_phone=hospital_number,
-            patient_name=payload.patient_name,
+            patient_name=patient_name,
             hospital_name=tenant.name or "Hospital",
             callback_base_url=base_url,
+            call_url=payload.call_url or settings.TWILIO_CALL_URL,
         )
 
 
