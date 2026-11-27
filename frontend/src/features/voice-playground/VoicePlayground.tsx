@@ -1169,10 +1169,36 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
                         <span>Dialing {twilioCallInfo.patient_phone || "+919328291692"} (SID: <span className="font-mono font-semibold">{twilioCallInfo.twilio_sid}</span>)</span>
                       </>
                     ) : (
-                      <>
-                        <span className="font-bold">Call Error: </span>
-                        <span>{twilioCallInfo.error || twilioCallInfo.message || "Could not dispatch call"}</span>
-                      </>
+                      <div className="space-y-1">
+                        <div>
+                          <span className="font-bold">Call Error: </span>
+                          <span>{twilioCallInfo.error || twilioCallInfo.message || "Could not dispatch call"}</span>
+                        </div>
+                        {(String(twilioCallInfo.error || "").toLowerCase().includes("verified recipient") ||
+                          String(twilioCallInfo.error || "").toLowerCase().includes("trial")) && (
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                            👉 <strong>Twilio Trial Requirement:</strong> Verify{" "}
+                            <span className="font-mono">{twilioCallInfo.patient_phone || "+919328291692"}</span> under{" "}
+                            <a
+                              href="https://console.twilio.com/us1/develop/phone-numbers/manage/verified-caller-ids"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline font-bold hover:text-amber-900 dark:hover:text-amber-100"
+                            >
+                              Twilio Verified Caller IDs
+                            </a>{" "}
+                            and enable India in{" "}
+                            <a
+                              href="https://console.twilio.com/us1/develop/voice/settings/geo-permissions"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline font-bold hover:text-amber-900 dark:hover:text-amber-100"
+                            >
+                              Voice Geo Permissions
+                            </a>.
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
