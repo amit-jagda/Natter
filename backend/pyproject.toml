@@ -51,8 +51,12 @@ filterwarnings = [
 target-version = "py311"
 line-length = 100
 exclude = ["tests"]
+src = ["backend", "."]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "B", "C4"]
 ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
 

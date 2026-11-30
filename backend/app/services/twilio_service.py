@@ -35,6 +35,14 @@ def format_e164(phone: str, default_country_code: Optional[str] = None) -> str:
     return f"+{digits}" if digits else phone
 
 
+TWILIO_DEFAULT_HINTS = (
+    "yes, yeah, sure, ha, haan, ji, no, appointment, book, doctor, schedule, "
+    "cardiology, dentist, dentistry, general physician, Dr Sachin, Dr Rohit, Dr Milan, Dr Raj, "
+    "tomorrow, today, morning, evening, afternoon, confirm, cancel, reschedule, "
+    "10 am, 11 am, 2 pm, 4 pm, 5 pm"
+)
+
+
 class TwilioTelephonyService:
     """Manages Twilio outbound calls, TwiML generation, and speech turn routing via environment configuration."""
 
@@ -255,13 +263,20 @@ class TwilioTelephonyService:
         voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
         language = getattr(settings, "TWILIO_LANGUAGE", self.language)
         speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
+        gather_timeout = getattr(settings, "TWILIO_GATHER_TIMEOUT", 8)
+        speech_model = getattr(settings, "TWILIO_SPEECH_MODEL", "phone_call")
+        hints = TWILIO_DEFAULT_HINTS
 
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" language="{language}" bargeIn="true">
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
         <Say voice="{voice}" language="{language}">{safe_greeting}</Say>
     </Gather>
-    <Say voice="{voice}" language="{language}">We could not hear your response. Thank you from {safe_hospital}. Goodbye.</Say>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="3" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
+        <Say voice="{voice}" language="{language}">Are you still there? Please let me know how I can help you with your doctor appointment.</Say>
+    </Gather>
+    <Say voice="{voice}" language="{language}">Thank you for calling {safe_hospital}. Have a healthy day. Goodbye.</Say>
+    <Hangup/>
 </Response>"""
 
     def generate_turn_twiml(
@@ -293,6 +308,9 @@ class TwilioTelephonyService:
         voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
         language = getattr(settings, "TWILIO_LANGUAGE", self.language)
         speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
+        gather_timeout = getattr(settings, "TWILIO_GATHER_TIMEOUT", 8)
+        speech_model = getattr(settings, "TWILIO_SPEECH_MODEL", "phone_call")
+        hints = TWILIO_DEFAULT_HINTS
 
         if is_closing:
             return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -303,10 +321,14 @@ class TwilioTelephonyService:
 
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" language="{language}" bargeIn="true">
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
         <Say voice="{voice}" language="{language}">{safe_reply}</Say>
     </Gather>
-    <Say voice="{voice}" language="{language}">Thank you for your valuable time. Have a healthy day ahead.</Say>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="3" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
+        <Say voice="{voice}" language="{language}">Are you still with me? Please say yes to book an appointment, or let me know what you need.</Say>
+    </Gather>
+    <Say voice="{voice}" language="{language}">Thank you for contacting our hospital. Have a wonderful day.</Say>
+    <Hangup/>
 </Response>"""
 
     def update_call_status(self, call_id: str, new_status: str) -> None:

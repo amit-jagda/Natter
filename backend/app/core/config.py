@@ -183,6 +183,8 @@ class Settings(BaseSettings):
     TWILIO_TTS_VOICE: str = "Polly.Aditi"
     TWILIO_LANGUAGE: str = "en-IN"
     TWILIO_SPEECH_TIMEOUT: str = "auto"
+    TWILIO_GATHER_TIMEOUT: int = 8
+    TWILIO_SPEECH_MODEL: str = "phone_call"
     TWILIO_DEFAULT_COUNTRY_CODE: str = "+91"
     TWILIO_HTTP_TIMEOUT: float = 15.0
     PUBLIC_URL: Optional[str] = None

@@ -6,6 +6,7 @@ and handle conversational turns with interruption (barge-in).
 """
 
 import logging
+import re
 import uuid
 from typing import Any, Dict, Optional
 from urllib.parse import quote_plus
@@ -564,12 +565,13 @@ async def process_twilio_turn(
                 db=db,
             )
             bot_reply = turn_result.response_text.strip()
+            closing_pattern = re.compile(r"\b(goodbye|bye bye|bye for now|thank you bye|no thank you bye)\b", re.IGNORECASE)
             is_closing = (
                 turn_result.action_signal == "call_completed"
-                or any(w in speech_result.lower() for w in ["bye", "goodbye", "done", "no thank you", "thank you bye"])
+                or bool(closing_pattern.search(speech_result.strip()))
             )
         else:
-            bot_reply = "I did not catch that clearly. Could you please repeat how our care team can help you?"
+            bot_reply = "I'm sorry, I did not catch that clearly. Could you please repeat? If you would like to book an appointment, please say yes or tell me which doctor or specialty you prefer."
     except Exception as exc:
         logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
         try:
