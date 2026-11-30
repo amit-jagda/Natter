@@ -3,6 +3,7 @@
 Enables placing cellular phone calls to patients without requiring any Android app,
 connecting answered calls directly to the Voice AI Bot using TwiML Speech Gathering,
 and displaying the hospital's registered phone number as Caller ID.
+All parameters, URLs, voices, timeouts, and phone numbers are managed dynamically via .env settings.
 """
 
 import logging
@@ -19,20 +20,23 @@ from app.services.session_store import session_store
 logger = logging.getLogger(__name__)
 
 
-def format_e164(phone: str, default_country_code: str = "+91") -> str:
-    """Formats phone number to standard E.164 international format (+91XXXXXXXXXX)."""
+def format_e164(phone: str, default_country_code: Optional[str] = None) -> str:
+    """Formats phone number to standard E.164 international format (+91XXXXXXXXXX) using env configuration."""
+    cc = default_country_code or getattr(settings, "TWILIO_DEFAULT_COUNTRY_CODE", "+91") or "+91"
+    clean_cc = f"+{cc.lstrip('+')}"
     digits = "".join(filter(str.isdigit, phone))
     if phone.startswith("+"):
         return f"+{digits}"
     if len(digits) == 10:
-        return f"{default_country_code}{digits}"
-    if len(digits) == 12 and digits.startswith("91"):
+        return f"{clean_cc}{digits}"
+    cc_digits = clean_cc.lstrip("+")
+    if len(digits) == (10 + len(cc_digits)) and digits.startswith(cc_digits):
         return f"+{digits}"
     return f"+{digits}" if digits else phone
 
 
 class TwilioTelephonyService:
-    """Manages Twilio outbound calls, TwiML generation, and speech turn routing."""
+    """Manages Twilio outbound calls, TwiML generation, and speech turn routing via environment configuration."""
 
     def __init__(self) -> None:
         self.account_sid = settings.TWILIO_ACCOUNT_SID
@@ -40,11 +44,16 @@ class TwilioTelephonyService:
         self.default_phone = settings.TWILIO_PHONE_NUMBER
         self.default_to_phone = settings.TWILIO_TO_PHONE_NUMBER
         self.default_call_url = settings.TWILIO_CALL_URL
+        self.webhook_url = settings.TWILIO_WEBHOOK_URL or settings.PUBLIC_URL
+        self.voice = getattr(settings, "TWILIO_TTS_VOICE", "Polly.Aditi")
+        self.language = getattr(settings, "TWILIO_LANGUAGE", "en-IN")
+        self.speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", "auto")
+        self.http_timeout = getattr(settings, "TWILIO_HTTP_TIMEOUT", 15.0)
         self._active_calls: Dict[str, Dict[str, Any]] = {}
 
     @property
     def is_configured(self) -> bool:
-        """Check if Twilio account credentials are present."""
+        """Check if Twilio account credentials are present in settings."""
         return bool(self.account_sid and self.auth_token)
 
     async def initiate_outbound_call(
@@ -53,18 +62,43 @@ class TwilioTelephonyService:
         from_phone: Optional[str] = None,
         patient_name: str = "Patient",
         hospital_name: str = "Hospital",
-        callback_base_url: str = "http://localhost:8000",
+        callback_base_url: Optional[str] = None,
         call_url: Optional[str] = None,
         tenant_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Dispatches an outbound phone call via Twilio to the patient."""
+        """Dispatches an outbound phone call via Twilio to the patient using env-driven credentials and endpoints."""
         call_id = f"tw_{uuid.uuid4().hex[:10]}"
-        raw_to = to_phone or self.default_to_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+        raw_to = to_phone or self.default_to_phone or settings.TWILIO_TO_PHONE_NUMBER
+        if not raw_to:
+            logger.warning("No recipient phone number provided or configured in TWILIO_TO_PHONE_NUMBER.")
+            return {
+                "call_id": call_id,
+                "patient_name": patient_name,
+                "patient_phone": "",
+                "hospital_phone": "",
+                "status": "failed",
+                "configured": False,
+                "error": "Recipient phone number is required. Configure TWILIO_TO_PHONE_NUMBER in .env or pass to_phone.",
+                "message": "Recipient phone number is required. Configure TWILIO_TO_PHONE_NUMBER in .env or pass to_phone.",
+            }
+
         to_e164 = format_e164(raw_to)
 
-        # For Twilio outbound calls, the caller ID ('From') must be a Twilio-owned provisioned phone number.
-        # Trial accounts strictly disallow arbitrary caller IDs with "Invalid or disallowed parameters provided".
-        provisioned_twilio_number = self.default_phone or settings.TWILIO_PHONE_NUMBER or "+17372508034"
+        # Twilio caller ID ('From') must be the provisioned Twilio phone number configured in .env
+        provisioned_twilio_number = self.default_phone or settings.TWILIO_PHONE_NUMBER
+        if not provisioned_twilio_number:
+            logger.warning("No Twilio phone number configured in TWILIO_PHONE_NUMBER.")
+            return {
+                "call_id": call_id,
+                "patient_name": patient_name,
+                "patient_phone": to_e164,
+                "hospital_phone": "",
+                "status": "failed",
+                "configured": False,
+                "error": "Twilio caller ID is required. Configure TWILIO_PHONE_NUMBER in .env.",
+                "message": "Twilio caller ID is required. Configure TWILIO_PHONE_NUMBER in .env.",
+            }
+
         from_e164 = format_e164(provisioned_twilio_number)
         display_hospital_phone = format_e164(from_phone) if from_phone else from_e164
 
@@ -108,12 +142,16 @@ class TwilioTelephonyService:
         # Dispatch real phone call to Twilio REST API
         twilio_url = f"https://api.twilio.com/2010-04-01/Accounts/{self.account_sid}/Calls.json"
 
-        # Resolve public webhook base URL for Twilio cloud to reach our AI Voice Agent
+        # Resolve public webhook base URL for Twilio cloud to reach our AI Voice Agent from .env
         webhook_base = (
-            getattr(settings, "TWILIO_WEBHOOK_URL", None)
-            or getattr(settings, "PUBLIC_URL", None)
+            settings.TWILIO_WEBHOOK_URL
+            or settings.PUBLIC_URL
+            or self.webhook_url
             or callback_base_url
+            or ""
         ).rstrip("/")
+        if webhook_base.startswith("http://") and not any(h in webhook_base for h in ["localhost", "127.0.0.1", "0.0.0.0"]):
+            webhook_base = "https://" + webhook_base[len("http://"):]
 
         ai_agent_twiml_url = (
             f"{webhook_base}/api/v1/telephony/twilio/twiml?"
@@ -123,13 +161,12 @@ class TwilioTelephonyService:
             ai_agent_twiml_url += f"&tenant_id={tenant_id}"
 
         configured_call_url = call_url or self.default_call_url or settings.TWILIO_CALL_URL
-        # If user explicitly configured an external URL (that isn't the dummy template), respect it; otherwise connect to our AI Voice Agent
         if configured_call_url and "Template/voice_speech_recognition" not in configured_call_url:
             target_call_url = configured_call_url
         else:
             target_call_url = ai_agent_twiml_url
 
-        # Strict minimal payload for Twilio compatibility (trial accounts reject extra parameters like StatusCallback or Method)
+        # Minimal payload for maximum Twilio carrier and trial compatibility
         data = {
             "To": to_e164,
             "From": from_e164,
@@ -137,7 +174,7 @@ class TwilioTelephonyService:
         }
 
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with httpx.AsyncClient(timeout=self.http_timeout) as client:
                 res = await client.post(
                     twilio_url,
                     data=data,
@@ -149,7 +186,7 @@ class TwilioTelephonyService:
                     call_record["twilio_sid"] = twilio_call_sid
                     call_record["status"] = json_data.get("status", "queued")
                     call_record["target_url"] = target_call_url
-                    logger.info(f"Twilio call successfully queued: {twilio_call_sid} from {from_e164} to {to_e164}")
+                    logger.info(f"Twilio call successfully queued: {twilio_call_sid} from {from_e164} to {to_e164} with target {target_call_url}")
                     return {
                         **call_record,
                         "configured": True,
@@ -188,18 +225,25 @@ class TwilioTelephonyService:
         call_id: str,
         patient_name: str,
         hospital_name: str,
-        callback_base_url: str,
+        callback_base_url: Optional[str] = None,
         custom_greeting: Optional[str] = None,
         tenant_id: Optional[str] = None,
     ) -> str:
-        """Returns TwiML for the initial greeting and speech gathering with real-time barge-in."""
+        """Returns TwiML for the initial greeting and speech gathering with real-time barge-in configured via .env."""
         greeting = custom_greeting or (
             f"Hello {patient_name}, this is the Voice AI receptionist calling from {hospital_name}. "
             f"How can I assist you with your healthcare consultation or doctor appointment today?"
         )
-        base = callback_base_url.rstrip("/")
-        if base.startswith("http://") and ("loca.lt" in base or "ngrok" in base or ".app" in base or ".dev" in base):
+        base = (
+            settings.TWILIO_WEBHOOK_URL
+            or settings.PUBLIC_URL
+            or self.webhook_url
+            or callback_base_url
+            or ""
+        ).rstrip("/")
+        if base.startswith("http://") and not any(h in base for h in ["localhost", "127.0.0.1", "0.0.0.0"]):
             base = "https://" + base[len("http://"):]
+
         turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
         if tenant_id:
             turn_action_url += f"&tenant_id={tenant_id}"
@@ -208,26 +252,37 @@ class TwilioTelephonyService:
         safe_greeting = xml_escape(greeting)
         safe_hospital = xml_escape(hospital_name)
 
+        voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
+        language = getattr(settings, "TWILIO_LANGUAGE", self.language)
+        speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
+
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="auto" language="en-IN" bargeIn="true">
-        <Say voice="Polly.Aditi" language="en-IN">{safe_greeting}</Say>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" language="{language}" bargeIn="true">
+        <Say voice="{voice}" language="{language}">{safe_greeting}</Say>
     </Gather>
-    <Say voice="Polly.Aditi" language="en-IN">We could not hear your response. Thank you from {safe_hospital}. Goodbye.</Say>
+    <Say voice="{voice}" language="{language}">We could not hear your response. Thank you from {safe_hospital}. Goodbye.</Say>
 </Response>"""
 
     def generate_turn_twiml(
         self,
         call_id: str,
         bot_reply: str,
-        callback_base_url: str,
+        callback_base_url: Optional[str] = None,
         is_closing: bool = False,
         tenant_id: Optional[str] = None,
     ) -> str:
-        """Returns TwiML with the Voice AI's spoken reply and next speech gather with barge-in."""
-        base = callback_base_url.rstrip("/")
-        if base.startswith("http://") and ("loca.lt" in base or "ngrok" in base or ".app" in base or ".dev" in base):
+        """Returns TwiML with the Voice AI's spoken reply and next speech gather with barge-in configured via .env."""
+        base = (
+            settings.TWILIO_WEBHOOK_URL
+            or settings.PUBLIC_URL
+            or self.webhook_url
+            or callback_base_url
+            or ""
+        ).rstrip("/")
+        if base.startswith("http://") and not any(h in base for h in ["localhost", "127.0.0.1", "0.0.0.0"]):
             base = "https://" + base[len("http://"):]
+
         turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
         if tenant_id:
             turn_action_url += f"&tenant_id={tenant_id}"
@@ -235,19 +290,23 @@ class TwilioTelephonyService:
         safe_action_url = xml_escape(turn_action_url)
         safe_reply = xml_escape(bot_reply)
 
+        voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
+        language = getattr(settings, "TWILIO_LANGUAGE", self.language)
+        speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
+
         if is_closing:
             return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Say voice="Polly.Aditi" language="en-IN">{safe_reply}</Say>
+    <Say voice="{voice}" language="{language}">{safe_reply}</Say>
     <Hangup/>
 </Response>"""
 
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="auto" language="en-IN" bargeIn="true">
-        <Say voice="Polly.Aditi" language="en-IN">{safe_reply}</Say>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" language="{language}" bargeIn="true">
+        <Say voice="{voice}" language="{language}">{safe_reply}</Say>
     </Gather>
-    <Say voice="Polly.Aditi" language="en-IN">Thank you for your valuable time. Have a healthy day ahead.</Say>
+    <Say voice="{voice}" language="{language}">Thank you for your valuable time. Have a healthy day ahead.</Say>
 </Response>"""
 
     def update_call_status(self, call_id: str, new_status: str) -> None:

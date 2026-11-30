@@ -303,12 +303,12 @@ async def dispatch_twilio_call(
 ) -> Dict[str, Any]:
     """Places an outbound telephone call to the patient's real phone via Twilio."""
     payload_obj = payload or TwilioCallRequest()
-    target_to = payload_obj.patient_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+    target_to = payload_obj.patient_phone or settings.TWILIO_TO_PHONE_NUMBER
     hospital_number = (
         payload_obj.hospital_phone
         or (tenant.phone_number if tenant else None)
         or settings.TWILIO_PHONE_NUMBER
-        or "+17372508034"
+        or ""
     ).strip()
 
     base_url = str(request.base_url).rstrip("/") if request else "http://localhost:8000"
@@ -622,7 +622,7 @@ async def get_telephony_providers_status() -> Dict[str, Any]:
             "configured": twilio_service.is_configured,
             "account_sid_present": bool(twilio_service.account_sid),
             "phone_number": twilio_service.default_phone or "Will use hospital caller ID",
-            "to_phone_number": settings.TWILIO_TO_PHONE_NUMBER or "+919328291692",
+            "to_phone_number": settings.TWILIO_TO_PHONE_NUMBER or "Not configured",
             "call_url": settings.TWILIO_CALL_URL,
         },
         "exotel": {
@@ -641,12 +641,12 @@ async def dispatch_unified_call(
     tenant: Tenant = Depends(get_current_tenant),
 ) -> Dict[str, Any]:
     """Dynamically routes call to Twilio or Exotel based on CALLING_PROVIDER in .env."""
-    target_to = payload.patient_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+    target_to = payload.patient_phone or settings.TWILIO_TO_PHONE_NUMBER
     hospital_number = (
         payload.hospital_phone
         or (tenant.phone_number if tenant else None)
         or settings.TWILIO_PHONE_NUMBER
-        or "+17372508034"
+        or ""
     ).strip()
 
     base_url = str(request.base_url).rstrip("/")
