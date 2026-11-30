@@ -119,15 +119,12 @@ class TwilioTelephonyService:
         else:
             target_call_url = ai_agent_twiml_url
 
+        # Strict minimal payload for Twilio compatibility (trial accounts reject extra parameters like StatusCallback or Method)
         data = {
             "To": to_e164,
             "From": from_e164,
             "Url": target_call_url,
-            "Method": "POST",
         }
-        if "/api/v1/telephony/twilio" in target_call_url:
-            data["StatusCallback"] = f"{webhook_base}/api/v1/telephony/twilio/status-callback?call_id={call_id}"
-            data["StatusCallbackMethod"] = "POST"
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
