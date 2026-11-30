@@ -284,7 +284,12 @@ async def get_initial_twiml(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Provides initial TwiML greeting with speech gather when patient answers the call."""
-    base_url = str(request.base_url).rstrip("/")
+    webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
+    if webhook_override:
+        base_url = webhook_override.rstrip("/")
+    else:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        base_url = f"{proto}://{request.url.netloc}".rstrip("/")
     try:
         t_res = await db.execute(
             select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.created_at.asc()).limit(1)
@@ -311,7 +316,12 @@ async def process_twilio_turn(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Processes spoken speech from patient, queries AI voice agent with healthcare tools, and responds with audio via TwiML."""
-    base_url = str(request.base_url).rstrip("/")
+    webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
+    if webhook_override:
+        base_url = webhook_override.rstrip("/")
+    else:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        base_url = f"{proto}://{request.url.netloc}".rstrip("/")
     try:
         form_data = await request.form()
         speech_result = str(form_data.get("SpeechResult", "")).strip()

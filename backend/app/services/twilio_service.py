@@ -186,9 +186,12 @@ class TwilioTelephonyService:
         """Returns TwiML for the initial greeting and speech gathering with real-time barge-in."""
         greeting = (
             f"Hello {patient_name}, this is the Voice AI receptionist calling from {hospital_name}. "
-            f"How was your healthcare consultation today?"
+            f"How can I assist you with your healthcare consultation or doctor appointment today?"
         )
-        turn_action_url = f"{callback_base_url}/api/v1/telephony/twilio/turn?call_id={call_id}"
+        base = callback_base_url.rstrip("/")
+        if base.startswith("http://") and ("loca.lt" in base or "ngrok" in base or ".app" in base or ".dev" in base):
+            base = "https://" + base[len("http://"):]
+        turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
 
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -206,7 +209,10 @@ class TwilioTelephonyService:
         is_closing: bool = False,
     ) -> str:
         """Returns TwiML with the Voice AI's spoken reply and next speech gather with barge-in."""
-        turn_action_url = f"{callback_base_url}/api/v1/telephony/twilio/turn?call_id={call_id}"
+        base = callback_base_url.rstrip("/")
+        if base.startswith("http://") and ("loca.lt" in base or "ngrok" in base or ".app" in base or ".dev" in base):
+            base = "https://" + base[len("http://"):]
+        turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
 
         if is_closing:
             return f"""<?xml version="1.0" encoding="UTF-8"?>
