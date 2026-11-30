@@ -77,14 +77,24 @@ async def invite_user(
     """
     clean_email = payload.email.lower().strip()
 
-    # Verify email uniqueness
-    existing_user_result = await db.execute(select(User).where(User.email == clean_email))
+    # Verify email uniqueness within this tenant
+    existing_user_result = await db.execute(
+        select(User).where(User.tenant_id == tenant.id, User.email == clean_email)
+    )
     existing_user = existing_user_result.scalar_one_or_none()
 
     if existing_user:
-        if existing_user.tenant_id == tenant.id:
+        if existing_user.is_active:
             raise ConflictException("A user with this email address already belongs to your hospital.")
-        raise ConflictException("A user with this email address is already registered in another organization.")
+        # Reactivate soft-deleted user
+        existing_user.is_active = True
+        existing_user.full_name = payload.full_name.strip()
+        existing_user.role = payload.role or TenantRole.OPERATOR
+        if payload.password:
+            existing_user.hashed_password = hash_password(payload.password)
+        await db.commit()
+        await db.refresh(existing_user)
+        return existing_user
 
     # Determine temporary password
     temp_password = payload.password if payload.password else generate_random_password(10)

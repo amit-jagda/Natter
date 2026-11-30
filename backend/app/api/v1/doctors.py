@@ -117,21 +117,66 @@ async def create_doctor(
     2. Creates the Doctor clinical resource entity.
     3. Saves weekly availability shifts.
     """
-    clean_email = payload.email.lower()
+    clean_email = payload.email.lower().strip()
 
-    # 1. Check if user already exists
-    user_result = await db.execute(select(User).where(User.email == clean_email))
+    # 1. Check if user already exists within this tenant
+    user_result = await db.execute(
+        select(User).where(User.tenant_id == tenant.id, User.email == clean_email)
+    )
     user = user_result.scalar_one_or_none()
 
     if user:
-        if user.tenant_id != tenant.id:
-            raise ConflictException("A user with this email is registered with another organization.")
         # Check if already a doctor in this tenant
         doc_result = await db.execute(
-            select(Doctor).where(Doctor.tenant_id == tenant.id, Doctor.user_id == user.id)
+            select(Doctor)
+            .options(selectinload(Doctor.availabilities))
+            .where(Doctor.tenant_id == tenant.id, Doctor.user_id == user.id)
         )
-        if doc_result.scalar_one_or_none():
-            raise ConflictException("This doctor is already onboarded in your hospital.")
+        doctor = doc_result.scalar_one_or_none()
+        if doctor:
+            if doctor.is_active:
+                raise ConflictException("This doctor is already onboarded in your hospital.")
+
+            # Reactivate soft-deleted doctor and update their profile details & shifts
+            doctor.is_active = True
+            doctor.specialization = payload.specialization
+            doctor.department = payload.department
+            doctor.slot_duration_minutes = payload.slot_duration_minutes
+            doctor.consultation_fee = payload.consultation_fee
+
+            user.full_name = payload.full_name
+            user.is_active = True
+
+            # Clear old availabilities and assign updated shifts
+            existing_availabilities = await db.execute(
+                select(DoctorAvailability).where(DoctorAvailability.doctor_id == doctor.id)
+            )
+            for a in existing_availabilities.scalars().all():
+                await db.delete(a)
+
+            availabilities: List[DoctorAvailability] = []
+            if payload.availabilities:
+                for item in payload.availabilities:
+                    avail = DoctorAvailability(
+                        tenant_id=tenant.id,
+                        doctor_id=doctor.id,
+                        day_of_week=item.day_of_week,
+                        start_time=parse_time_str(item.start_time),
+                        end_time=parse_time_str(item.end_time),
+                        is_available=item.is_available,
+                    )
+                    availabilities.append(avail)
+                    db.add(avail)
+
+            await db.commit()
+            await db.refresh(doctor)
+            doctor.user = user
+            doctor.availabilities = availabilities
+            return serialize_doctor(doctor)
+        else:
+            # User exists in this tenant, ensure details are up to date
+            user.full_name = payload.full_name
+            user.is_active = True
     else:
         # Create User account in INVITED state
         user = User(

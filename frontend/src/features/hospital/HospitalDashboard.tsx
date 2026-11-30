@@ -33,6 +33,7 @@ import {
   ShieldAlert,
   RefreshCw,
   Cable,
+  BarChart3,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -47,6 +48,7 @@ import { PatientsTab } from "./components/PatientsTab";
 import { UsersTab } from "./components/UsersTab";
 import { DutyRosterDashboard } from "./components/DutyRosterDashboard";
 import { ConnectorsTab } from "./components/ConnectorsTab";
+import { AnalyticsTab } from "./components/AnalyticsTab";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const DAYS_OF_WEEK = [
@@ -61,7 +63,7 @@ const DAYS_OF_WEEK = [
 
 const SLOT_DURATIONS = [15, 30, 45, 60];
 
-type TabType = "dashboard" | "doctors" | "patients" | "users" | "voice" | "profile" | "connectors";
+type TabType = "dashboard" | "doctors" | "patients" | "users" | "voice" | "profile" | "connectors" | "analytics";
 
 export const HospitalDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -87,7 +89,7 @@ export const HospitalDashboard: React.FC = () => {
       setActiveTab("voice");
     } else if (
       tabParam &&
-      ["dashboard", "doctors", "patients", "users", "voice", "profile", "connectors"].includes(tabParam)
+      ["dashboard", "doctors", "patients", "users", "voice", "profile", "connectors", "analytics"].includes(tabParam)
     ) {
       setActiveTab(tabParam as TabType);
     }
@@ -135,11 +137,31 @@ export const HospitalDashboard: React.FC = () => {
   // Toast State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [headerActionsPortalNode, setHeaderActionsPortalNode] = useState<HTMLElement | null>(null);
+  const [isCallingTwilioDirect, setIsCallingTwilioDirect] = useState<boolean>(false);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage(null);
-    }, 2400);
+    }, 3500);
+  };
+
+  const handleDirectTwilioCall = async () => {
+    setIsCallingTwilioDirect(true);
+    try {
+      const res = await apiClient.post<any>("/api/v1/telephony/twilio/direct-call");
+      if (res.status === "queued") {
+        showToast(`📞 Twilio call dispatched to ${res.patient_phone || "+919328291692"}! (SID: ${res.twilio_sid || "queued"})`);
+      } else {
+        const errorMsg = res.error || res.message || "Failed to trigger call";
+        alert(`Twilio Call Error:\n${errorMsg}`);
+      }
+    } catch (err: any) {
+      const errorMsg = err?.response?.data?.detail || err?.message || "Failed to trigger call";
+      alert(`Twilio Call Error:\n${errorMsg}`);
+    } finally {
+      setIsCallingTwilioDirect(false);
+    }
   };
 
   // Doctor Add/Edit Modal State
@@ -1023,6 +1045,11 @@ export const HospitalDashboard: React.FC = () => {
       label: "Connectors",
       icon: Cable,
     },
+    {
+      id: "analytics",
+      label: "Performance",
+      icon: BarChart3,
+    },
   ];
 
   return (
@@ -1260,6 +1287,22 @@ export const HospitalDashboard: React.FC = () => {
                   <Phone className="h-3.5 w-3.5" />
                   <span>Test voice agent</span>
                 </button>
+
+                {/* Direct Twilio Call to .env (+919328291692) */}
+                <button
+                  type="button"
+                  onClick={handleDirectTwilioCall}
+                  disabled={isCallingTwilioDirect}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  title="Call .env phone (+91 93282 91692) via Twilio"
+                >
+                  {isCallingTwilioDirect ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PhoneCall className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isCallingTwilioDirect ? "Dialing..." : "Call 9328291692"}</span>
+                </button>
               </div>
             </header>
           ) : (
@@ -1273,6 +1316,7 @@ export const HospitalDashboard: React.FC = () => {
                     {activeTab === "voice" && "Voice AI studio"}
                     {activeTab === "profile" && "Hospital profile"}
                     {activeTab === "connectors" && "Connectors & Integrations"}
+                    {activeTab === "analytics" && "Performance"}
                   </h1>
                   {isOperator && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/50">
@@ -1288,6 +1332,7 @@ export const HospitalDashboard: React.FC = () => {
                   {activeTab === "voice" && "Try a live simulated phone call with your AI agent"}
                   {activeTab === "profile" && "Contact lines, location and clinic operating hours"}
                   {activeTab === "connectors" && "Live sync doctor appointments with Google Calendar, Google Sheets, and Radicale CalDAV"}
+                  {activeTab === "analytics" && "Call intelligence, agent quality scores, customer demand trends, and operational insights"}
                 </p>
               </div>
 
@@ -1336,14 +1381,32 @@ export const HospitalDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* Portal Target for Patient, User, and Voice Tab Main Header Actions */}
-              {(activeTab === "patients" || activeTab === "users" || activeTab === "voice") && (
-                <div
-                  ref={setHeaderActionsPortalNode}
-                  id="header-actions-portal"
-                  className="flex items-center gap-2 sm:gap-3 flex-wrap"
-                />
-              )}
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                {/* Direct Twilio Call to .env (+919328291692) */}
+                <button
+                  type="button"
+                  onClick={handleDirectTwilioCall}
+                  disabled={isCallingTwilioDirect}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  title="Call .env phone (+91 93282 91692) via Twilio"
+                >
+                  {isCallingTwilioDirect ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <PhoneCall className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isCallingTwilioDirect ? "Dialing..." : "Call 9328291692"}</span>
+                </button>
+
+                {/* Portal Target for Patient, User, Voice, and Analytics Tab Main Header Actions */}
+                {(activeTab === "patients" || activeTab === "users" || activeTab === "voice" || activeTab === "analytics") && (
+                  <div
+                    ref={setHeaderActionsPortalNode}
+                    id="header-actions-portal"
+                    className="flex items-center gap-2 sm:gap-3 flex-wrap"
+                  />
+                )}
+              </div>
 
               {/* Main Header Right Side Actions: Profile Tab */}
               {activeTab === "profile" && (
@@ -2618,6 +2681,18 @@ export const HospitalDashboard: React.FC = () => {
               ========================================================================= */}
           {activeTab === "connectors" && (
             <ConnectorsTab
+              tenant={tenant}
+              isOperator={isOperator}
+              showToast={showToast}
+              portalContainer={headerActionsPortalNode}
+            />
+          )}
+
+          {/* =========================================================================
+              VIEW 7: VOICE AI PERFORMANCE & BUSINESS INTELLIGENCE ANALYTICS
+              ========================================================================= */}
+          {activeTab === "analytics" && (
+            <AnalyticsTab
               tenant={tenant}
               isOperator={isOperator}
               showToast={showToast}

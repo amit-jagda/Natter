@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
   Phone,
+  PhoneCall,
   PhoneOff,
   Mic,
   MicOff,
@@ -46,12 +47,34 @@ interface ConversationTurn {
 }
 
 // Utility to find the best available speech synthesis voice in Chrome/Edge/Windows
-const getBestVoice = (lang: "en" | "hi"): SpeechSynthesisVoice | null => {
+const getBestVoice = (lang: "auto" | "en" | "hi" | "gu", text?: string): SpeechSynthesisVoice | null => {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices || voices.length === 0) return null;
 
-  if (lang === "hi") {
+  let resolvedLang: "en" | "hi" | "gu" = "en";
+  if (lang === "auto") {
+    if (text && /[\u0A80-\u0AFF]/.test(text)) {
+      resolvedLang = "gu";
+    } else if (text && /[\u0900-\u097F]/.test(text)) {
+      resolvedLang = "hi";
+    } else {
+      resolvedLang = "en";
+    }
+  } else {
+    resolvedLang = lang;
+  }
+
+  if (resolvedLang === "gu") {
+    const guVoice = voices.find(
+      (v) =>
+        v.lang.toLowerCase().startsWith("gu") ||
+        v.name.toLowerCase().includes("gujarati")
+    );
+    if (guVoice) return guVoice;
+  }
+
+  if (resolvedLang === "hi") {
     const hiVoice = voices.find(
       (v) =>
         v.lang.toLowerCase().startsWith("hi") ||
@@ -92,7 +115,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const [callStatus, setCallStatus] = useState<"idle" | "connecting" | "connected" | "ended">("idle");
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [duration, setDuration] = useState<number>(0);
-  const [language, setLanguage] = useState<"en" | "hi">("en");
+  const [language, setLanguage] = useState<"auto" | "en" | "hi" | "gu">("auto");
   const [activeCallId, setActiveCallId] = useState<string>("");
 
   // Speech & Interruption State (Stable, No 60fps React State Loops)
@@ -105,6 +128,24 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [manualInput, setManualInput] = useState<string>("");
   const [callError, setCallError] = useState<string | null>(null);
+  const [isDialingTwilio, setIsDialingTwilio] = useState<boolean>(false);
+  const [twilioCallInfo, setTwilioCallInfo] = useState<any>(null);
+
+  const handleTwilioCall = async () => {
+    setIsDialingTwilio(true);
+    setTwilioCallInfo(null);
+    try {
+      const res = await apiClient.post<any>("/api/v1/telephony/twilio/direct-call");
+      setTwilioCallInfo(res);
+    } catch (err: any) {
+      setTwilioCallInfo({
+        status: "failed",
+        error: err?.response?.data?.detail || err?.message || "Failed to trigger call",
+      });
+    } finally {
+      setIsDialingTwilio(false);
+    }
+  };
 
   // Synchronous Refs to avoid race conditions & re-renders
   const roomRef = useRef<Room | null>(null);
@@ -128,6 +169,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const inactivityStageRef = useRef<number>(0);
   const shouldEndAfterSpeechRef = useRef<boolean>(false);
   const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const botSpeakingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const botSpeakStartTimeRef = useRef<number>(0);
 
@@ -185,6 +227,16 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     }
     currentUtteranceRef.current = null;
 
+    if (currentAudioRef.current) {
+      try {
+        currentAudioRef.current.pause();
+        currentAudioRef.current.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      currentAudioRef.current = null;
+    }
+
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -237,6 +289,15 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           // ignore
         }
       }
+      if (currentAudioRef.current) {
+        try {
+          currentAudioRef.current.pause();
+          currentAudioRef.current.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        currentAudioRef.current = null;
+      }
       isBotSpeakingRef.current = false;
       setIsBotSpeaking(false);
       currentUtteranceRef.current = null;
@@ -286,12 +347,21 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     currentUtteranceRef.current = utterance; // Prevent V8 garbage collection
 
     const currentLang = languageRef.current;
-    const selectedVoice = getBestVoice(currentLang);
+    let targetLang: "en" | "hi" | "gu" = "en";
+    if (currentLang === "auto") {
+      if (/[\u0A80-\u0AFF]/.test(text)) targetLang = "gu";
+      else if (/[\u0900-\u097F]/.test(text)) targetLang = "hi";
+      else targetLang = "en";
+    } else {
+      targetLang = currentLang;
+    }
+
+    const selectedVoice = getBestVoice(targetLang, text);
     if (selectedVoice) {
       utterance.voice = selectedVoice;
       utterance.lang = selectedVoice.lang;
     } else {
-      utterance.lang = currentLang === "hi" ? "hi-IN" : "en-US";
+      utterance.lang = targetLang === "gu" ? "gu-IN" : targetLang === "hi" ? "hi-IN" : "en-US";
     }
 
     utterance.rate = 1.0;
@@ -396,6 +466,64 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     }, 50);
   }, []);
 
+  // Play Natural Neural Audio from Backend with Web Speech Fallback
+  const playBackendAudio = useCallback(
+    (base64Data: string, mimeType: string, fallbackText: string) => {
+      // 1. Stop any currently active speech synthesis or audio
+      if (currentAudioRef.current) {
+        try {
+          currentAudioRef.current.pause();
+          currentAudioRef.current.currentTime = 0;
+        } catch {
+          // ignore
+        }
+        currentAudioRef.current = null;
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
+      }
+
+      try {
+        const audioUrl = `data:${mimeType || "audio/mpeg"};base64,${base64Data}`;
+        const audio = new Audio(audioUrl);
+        currentAudioRef.current = audio;
+
+        audio.onplay = () => {
+          botSpeakStartTimeRef.current = Date.now();
+          isBotSpeakingRef.current = true;
+          setIsBotSpeaking(true);
+        };
+
+        audio.onended = () => {
+          isBotSpeakingRef.current = false;
+          setIsBotSpeaking(false);
+          currentAudioRef.current = null;
+        };
+
+        audio.onerror = (e) => {
+          console.warn("Backend audio playback error, falling back to Web Speech:", e);
+          isBotSpeakingRef.current = false;
+          setIsBotSpeaking(false);
+          currentAudioRef.current = null;
+          speakBotReply(fallbackText);
+        };
+
+        audio.play().catch((err) => {
+          console.warn("Audio autoplay policy deferred playback, falling back to Web Speech:", err);
+          speakBotReply(fallbackText);
+        });
+      } catch (err) {
+        console.warn("Audio instance initialization failed:", err);
+        speakBotReply(fallbackText);
+      }
+    },
+    [speakBotReply]
+  );
+
   // Dispatch Turn to Backend AI Pipeline
   const handleSendTurn = useCallback(
     async (userText: string) => {
@@ -429,10 +557,12 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           response_text: string;
           conversation_status: string;
           action_signal?: string | null;
+          audio_base64?: string | null;
+          audio_mime_type?: string | null;
         }>("/api/v1/voice/chat-turn", {
           session_id: callSessionId,
           transcript: trimmed,
-          dialed_number: "18005550199",
+          dialed_number: "9328291692",
           language: languageRef.current,
         });
 
@@ -453,59 +583,29 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
         };
 
         setConversation((prev) => [...prev, botTurn]);
-        speakBotReply(botReply);
-      } catch (err) {
-        console.warn("Telephony chat turn error, fallback to clinical response:", err);
-        const lower = trimmed.toLowerCase();
-        let fallbackReply = "";
-        if (
-          lower.includes("appointment") ||
-          lower.includes("doctor") ||
-          lower.includes("dr") ||
-          lower.includes("milna") ||
-          lower.includes("booking") ||
-          lower.includes("schedule") ||
-          lower.includes("slot")
-        ) {
-          fallbackReply =
-            languageRef.current === "hi"
-              ? "Ji, Dr. Anita Sharma kal subah 10:30 AM OPD me available hain aur fee ₹500 hai. Kya main aapka slot lock kar doon?"
-              : "Certainly! Dr. Anita Sharma has open OPD slots tomorrow starting at 10:30 AM with a consultation fee of ₹500. Would you like me to book this appointment for you?";
-        } else if (
-          lower.includes("emergency") ||
-          lower.includes("dard") ||
-          lower.includes("pain") ||
-          lower.includes("bleeding") ||
-          lower.includes("casualty") ||
-          lower.includes("chest") ||
-          lower.includes("accident")
-        ) {
-          fallbackReply =
-            languageRef.current === "hi"
-              ? "Kripya dhyaan dein, main turant aapki call hamari 24/7 Emergency Casualty Desk ko patch kar rahi hoon aur ambulance desk alert kar diya hai."
-              : "Immediate Emergency Alert: I am transferring your call directly to our 24/7 Emergency Casualty Desk and dispatching on-duty medical officers.";
+        if (res.audio_base64) {
+          playBackendAudio(res.audio_base64, res.audio_mime_type || "audio/mpeg", botReply);
         } else {
-          fallbackReply =
-            languageRef.current === "hi"
-              ? `Main samajh gayi: "${trimmed}". Hamari hospital OPD subah 9:00 AM se 5:00 PM open rehti hai. Main doctor availability check karun?`
-              : `Thank you for asking. Regarding "${trimmed}", our hospital OPD is open Monday through Saturday from 9:00 AM to 5:00 PM. Would you like me to check doctor availability?`;
+          speakBotReply(botReply);
         }
+      } catch (err: any) {
+        console.warn("Telephony chat turn error:", err);
+        const errDetail = err?.message || "Connection to hospital assistant failed. Please check network.";
+        setCallError(errDetail);
 
-        const botTurn: ConversationTurn = {
-          id: `bot-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        const errorBotTurn: ConversationTurn = {
+          id: `bot-err-${Date.now()}`,
           sender: "bot",
-          text: fallbackReply,
+          text: "I am having trouble connecting to our hospital service right now. Please try again in a moment.",
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         };
-
-        setConversation((prev) => [...prev, botTurn]);
-        speakBotReply(fallbackReply);
+        setConversation((prev) => [...prev, errorBotTurn]);
       } finally {
         isProcessingTurnRef.current = false;
         setIsProcessingTurn(false);
       }
     },
-    [activeCallId, handleUserInterruption, speakBotReply]
+    [activeCallId, handleUserInterruption, isProcessingTurn, playBackendAudio, speakBotReply]
   );
 
   useEffect(() => {
@@ -534,7 +634,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = languageRef.current === "hi" ? "hi-IN" : "en-IN";
+      recognition.lang = languageRef.current === "gu" ? "gu-IN" : languageRef.current === "hi" ? "hi-IN" : "en-IN";
 
       recognition.onresult = (event: any) => {
         let interimTranscript = "";
@@ -646,10 +746,14 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
 
     try {
       // Initialize real backend conversation session & greeting
+      let initialAudio: string | null = null;
+      let initialMime: string | null = null;
       try {
         const res = await apiClient.post<{
           session_id: string;
           response_text: string;
+          audio_base64?: string | null;
+          audio_mime_type?: string | null;
         }>("/api/v1/voice/chat-turn", {
           session_id: newCallId,
           transcript: "Hello",
@@ -664,6 +768,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
         }
         if (res?.response_text) {
           initialGreeting = res.response_text;
+        }
+        if (res?.audio_base64) {
+          initialAudio = res.audio_base64;
+          initialMime = res.audio_mime_type || "audio/mpeg";
         }
       } catch (backendErr) {
         console.warn("Backend greeting notice (using default hospital greeting):", backendErr);
@@ -691,8 +799,12 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       await initAudioStreams();
       startContinuousSpeechRecognition();
 
-      // Speak initial greeting
-      speakBotReply(initialGreeting);
+      // Speak initial greeting (backend neural voice or Web Speech fallback)
+      if (initialAudio) {
+        playBackendAudio(initialAudio, initialMime || "audio/mpeg", initialGreeting);
+      } else {
+        speakBotReply(initialGreeting);
+      }
     } catch (err: any) {
       console.error("Call initialization failed:", err);
       setCallError(err?.message || "Failed to access microphone or connect audio service.");
@@ -779,8 +891,21 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
 
   const headerButtonsContent = (
     <div className="flex items-center gap-2 flex-wrap">
-      {/* Language Toggle: English First & Default */}
+      {/* Language Toggle: Auto-Mirror First & Default */}
       <div className="inline-flex p-1 rounded-2xl bg-[#f3f0fb] dark:bg-[#1a1530] border border-[#e6e0f5] dark:border-[#2b2347] text-xs">
+        <button
+          type="button"
+          disabled={callStatus === "connected"}
+          onClick={() => setLanguage("auto")}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+            language === "auto"
+              ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white shadow-sm"
+              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+          } disabled:opacity-50`}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Auto Mirror (En/Hi/Gu)</span>
+        </button>
         <button
           type="button"
           disabled={callStatus === "connected"}
@@ -806,7 +931,32 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           <Languages className="h-3.5 w-3.5" />
           <span>Hindi / Hinglish</span>
         </button>
+        <button
+          type="button"
+          disabled={callStatus === "connected"}
+          onClick={() => setLanguage("gu")}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+            language === "gu"
+              ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white shadow-sm"
+              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+          } disabled:opacity-50`}
+        >
+          <Languages className="h-3.5 w-3.5" />
+          <span>ગુજરાતી (Gujarati)</span>
+        </button>
       </div>
+
+      {/* Quick Twilio Call to .env Phone Button */}
+      <button
+        type="button"
+        onClick={handleTwilioCall}
+        disabled={isDialingTwilio}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-sm shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50"
+        title="Directly call +919328291692 via Twilio"
+      >
+        {isDialingTwilio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneCall className="h-3.5 w-3.5" />}
+        <span>{isDialingTwilio ? "Dialing..." : "Call 9328291692"}</span>
+      </button>
 
       {/* Reset Context */}
       <button
@@ -973,20 +1123,34 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           {/* =========================================================================
               THE 3 CORE BUTTONS (CALL, MUTE, END) - STABLE, CLEAN & RIGID
               ========================================================================= */}
-          <div className="pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-center gap-4">
-            {/* BUTTON 1: CALL (When Idle / Ended) */}
-            {callStatus !== "connected" ? (
-              <button
-                type="button"
-                onClick={handleStartCall}
-                disabled={callStatus === "connecting"}
-                className="inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                title="Start Voice Call"
-              >
-                <Phone className="h-5 w-5" />
-                <span>Start Voice Call</span>
-              </button>
-            ) : (
+          <div className="pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347] flex flex-col items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {/* BUTTON 1: IN-BROWSER MIC VOICE CALL (When Idle / Ended) */}
+              {callStatus !== "connected" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleStartCall}
+                    disabled={callStatus === "connecting"}
+                    className="inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    title="Start Voice Call in Browser"
+                  >
+                    <Phone className="h-5 w-5" />
+                    <span>Start Voice Call</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTwilioCall}
+                    disabled={isDialingTwilio}
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/30 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    title="Dispatch Real Cellular Call via Twilio to your phone (+919328291692)"
+                  >
+                    {isDialingTwilio ? <Loader2 className="h-5 w-5 animate-spin" /> : <PhoneCall className="h-5 w-5" />}
+                    <span>{isDialingTwilio ? "Dialing +919328291692..." : "Call +91 93282 91692 (Twilio)"}</span>
+                  </button>
+                </>
+              ) : (
               <>
                 {/* BUTTON 2: MUTE / UNMUTE (During Call) */}
                 <button
@@ -1020,6 +1184,66 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
                   <span>End Call</span>
                 </button>
               </>
+            )}
+            </div>
+
+            {/* Twilio Outbound Dispatch Feedback Banner */}
+            {twilioCallInfo && (
+              <div className={`w-full max-w-lg p-3 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-fade-in ${
+                twilioCallInfo.status === "queued"
+                  ? "bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200"
+                  : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200"
+              }`}>
+                <div className="flex items-center gap-2">
+                  <PhoneCall className="h-4 w-4 text-[#7c3aed] shrink-0" />
+                  <div>
+                    {twilioCallInfo.status === "queued" ? (
+                      <>
+                        <span className="font-bold">Twilio Call Dispatched: </span>
+                        <span>Dialing {twilioCallInfo.patient_phone || "+919328291692"} (SID: <span className="font-mono font-semibold">{twilioCallInfo.twilio_sid}</span>)</span>
+                      </>
+                    ) : (
+                      <div className="space-y-1">
+                        <div>
+                          <span className="font-bold">Call Error: </span>
+                          <span>{twilioCallInfo.error || twilioCallInfo.message || "Could not dispatch call"}</span>
+                        </div>
+                        {(String(twilioCallInfo.error || "").toLowerCase().includes("verified recipient") ||
+                          String(twilioCallInfo.error || "").toLowerCase().includes("trial")) && (
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                            👉 <strong>Twilio Trial Requirement:</strong> Verify{" "}
+                            <span className="font-mono">{twilioCallInfo.patient_phone || "+919328291692"}</span> under{" "}
+                            <a
+                              href="https://console.twilio.com/us1/develop/phone-numbers/manage/verified-caller-ids"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline font-bold hover:text-amber-900 dark:hover:text-amber-100"
+                            >
+                              Twilio Verified Caller IDs
+                            </a>{" "}
+                            and enable India in{" "}
+                            <a
+                              href="https://console.twilio.com/us1/develop/voice/settings/geo-permissions"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline font-bold hover:text-amber-900 dark:hover:text-amber-100"
+                            >
+                              Voice Geo Permissions
+                            </a>.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTwilioCallInfo(null)}
+                  className="text-xs font-bold text-[#7c3aed] hover:underline shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -1102,7 +1326,13 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
               type="text"
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
-              placeholder="Or type a test message and press Enter..."
+              placeholder={
+                language === "gu"
+                  ? "સંદેશ અહીં લખો અને Enter દબાવો..."
+                  : language === "hi"
+                  ? "संदेश यहाँ लिखें और Enter दबाएँ..."
+                  : "Or type a test message and press Enter..."
+              }
               disabled={isProcessingTurn}
               className="flex-1 h-10 px-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530] text-xs text-[#150f26] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/30 placeholder:text-slate-400"
             />

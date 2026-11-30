@@ -220,8 +220,13 @@ async def login(
     result = await db.execute(
         select(User).where(User.email == payload.email.lower(), User.is_active.is_(True))
     )
-    user = result.scalar_one_or_none()
-    if not user or not verify_password(payload.password, user.hashed_password):
+    users = list(result.scalars().all())
+    user = None
+    for u in users:
+        if verify_password(payload.password, u.hashed_password):
+            user = u
+            break
+    if not user:
         raise UnauthorizedException("Invalid email or password.")
 
     # Load tenant and operating hours
