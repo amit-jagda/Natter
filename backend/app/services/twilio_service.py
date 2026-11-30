@@ -9,6 +9,7 @@ import logging
 import uuid
 from typing import Any, Dict, Optional
 from urllib.parse import quote_plus
+from xml.sax.saxutils import escape as xml_escape
 
 import httpx
 
@@ -54,19 +55,24 @@ class TwilioTelephonyService:
         hospital_name: str = "Hospital",
         callback_base_url: str = "http://localhost:8000",
         call_url: Optional[str] = None,
+        tenant_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Dispatches an outbound phone call via Twilio to the patient."""
         call_id = f"tw_{uuid.uuid4().hex[:10]}"
         raw_to = to_phone or self.default_to_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
-        raw_from = from_phone or self.default_phone or settings.TWILIO_PHONE_NUMBER or "+17372508034"
         to_e164 = format_e164(raw_to)
-        from_e164 = format_e164(raw_from)
+
+        # For Twilio outbound calls, the caller ID ('From') must be a Twilio-owned provisioned phone number.
+        # Trial accounts strictly disallow arbitrary caller IDs with "Invalid or disallowed parameters provided".
+        provisioned_twilio_number = self.default_phone or settings.TWILIO_PHONE_NUMBER or "+17372508034"
+        from_e164 = format_e164(provisioned_twilio_number)
+        display_hospital_phone = format_e164(from_phone) if from_phone else from_e164
 
         # Store session
         app_session = session_store.get_or_create_session(call_id)
         app_session.add_message(
             "system",
-            f"Twilio outbound call to {patient_name} ({to_e164}) from Hospital ({from_e164}).",
+            f"Twilio outbound call to {patient_name} ({to_e164}) from Hospital ({display_hospital_phone}).",
         )
 
         initial_greeting = (
@@ -79,7 +85,9 @@ class TwilioTelephonyService:
             "call_id": call_id,
             "patient_name": patient_name,
             "patient_phone": to_e164,
-            "hospital_phone": from_e164,
+            "hospital_phone": display_hospital_phone,
+            "twilio_from": from_e164,
+            "tenant_id": str(tenant_id) if tenant_id else None,
             "status": "queued",
             "initial_greeting": initial_greeting,
         }
@@ -111,6 +119,8 @@ class TwilioTelephonyService:
             f"{webhook_base}/api/v1/telephony/twilio/twiml?"
             f"call_id={call_id}&patient_name={quote_plus(patient_name)}&hospital_name={quote_plus(hospital_name)}"
         )
+        if tenant_id:
+            ai_agent_twiml_url += f"&tenant_id={tenant_id}"
 
         configured_call_url = call_url or self.default_call_url or settings.TWILIO_CALL_URL
         # If user explicitly configured an external URL (that isn't the dummy template), respect it; otherwise connect to our AI Voice Agent
@@ -179,9 +189,11 @@ class TwilioTelephonyService:
         patient_name: str,
         hospital_name: str,
         callback_base_url: str,
+        custom_greeting: Optional[str] = None,
+        tenant_id: Optional[str] = None,
     ) -> str:
         """Returns TwiML for the initial greeting and speech gathering with real-time barge-in."""
-        greeting = (
+        greeting = custom_greeting or (
             f"Hello {patient_name}, this is the Voice AI receptionist calling from {hospital_name}. "
             f"How can I assist you with your healthcare consultation or doctor appointment today?"
         )
@@ -189,13 +201,19 @@ class TwilioTelephonyService:
         if base.startswith("http://") and ("loca.lt" in base or "ngrok" in base or ".app" in base or ".dev" in base):
             base = "https://" + base[len("http://"):]
         turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
+        if tenant_id:
+            turn_action_url += f"&tenant_id={tenant_id}"
+
+        safe_action_url = xml_escape(turn_action_url)
+        safe_greeting = xml_escape(greeting)
+        safe_hospital = xml_escape(hospital_name)
 
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Gather input="speech" action="{turn_action_url}" method="POST" speechTimeout="auto" language="en-IN" bargeIn="true">
-        <Say voice="Polly.Aditi" language="en-IN">{greeting}</Say>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="auto" language="en-IN" bargeIn="true">
+        <Say voice="Polly.Aditi" language="en-IN">{safe_greeting}</Say>
     </Gather>
-    <Say voice="Polly.Aditi" language="en-IN">We could not hear your response. Thank you from {hospital_name}. Goodbye.</Say>
+    <Say voice="Polly.Aditi" language="en-IN">We could not hear your response. Thank you from {safe_hospital}. Goodbye.</Say>
 </Response>"""
 
     def generate_turn_twiml(
@@ -204,24 +222,30 @@ class TwilioTelephonyService:
         bot_reply: str,
         callback_base_url: str,
         is_closing: bool = False,
+        tenant_id: Optional[str] = None,
     ) -> str:
         """Returns TwiML with the Voice AI's spoken reply and next speech gather with barge-in."""
         base = callback_base_url.rstrip("/")
         if base.startswith("http://") and ("loca.lt" in base or "ngrok" in base or ".app" in base or ".dev" in base):
             base = "https://" + base[len("http://"):]
         turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
+        if tenant_id:
+            turn_action_url += f"&tenant_id={tenant_id}"
+
+        safe_action_url = xml_escape(turn_action_url)
+        safe_reply = xml_escape(bot_reply)
 
         if is_closing:
             return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Say voice="Polly.Aditi" language="en-IN">{bot_reply}</Say>
+    <Say voice="Polly.Aditi" language="en-IN">{safe_reply}</Say>
     <Hangup/>
 </Response>"""
 
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Gather input="speech" action="{turn_action_url}" method="POST" speechTimeout="auto" language="en-IN" bargeIn="true">
-        <Say voice="Polly.Aditi" language="en-IN">{bot_reply}</Say>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="auto" language="en-IN" bargeIn="true">
+        <Say voice="Polly.Aditi" language="en-IN">{safe_reply}</Say>
     </Gather>
     <Say voice="Polly.Aditi" language="en-IN">Thank you for your valuable time. Have a healthy day ahead.</Say>
 </Response>"""

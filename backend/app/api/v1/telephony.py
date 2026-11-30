@@ -19,6 +19,8 @@ from app.adapters.llm.factory import get_llm_gateway
 from app.api.deps import get_current_tenant, get_current_user
 from app.core.config import settings
 from app.database.session import get_db
+from app.models.doctor import Doctor
+from app.models.patient import Patient
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.conversation.orchestrator import conversation_orchestrator
@@ -234,16 +236,62 @@ async def get_twilio_status() -> Dict[str, Any]:
 async def direct_twilio_call(
     request: Request,
     to_phone: Optional[str] = Query(None, description="Optional recipient phone number override"),
+    db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Directly triggers outbound Twilio call using environment configuration."""
     base_url = str(request.base_url).rstrip("/")
+    resolved_tenant_id = None
+    hospital_name = "Hospital"
+
+    # 1. Try resolving tenant from user's JWT Authorization token
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        try:
+            token = auth_header.split(" ", 1)[1]
+            from app.core.security import decode_token
+            payload = decode_token(token)
+            t_id_str = payload.get("tenant_id")
+            if t_id_str:
+                res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(t_id_str)))
+                t_user = res.scalar_one_or_none()
+                if t_user:
+                    resolved_tenant_id = str(t_user.id)
+                    hospital_name = t_user.name or "Hospital"
+        except Exception:
+            pass
+
+    # 2. Fallback: select tenant with active registered doctors, preferring named hospitals (e.g. xyz)
+    if not resolved_tenant_id:
+        try:
+            t_res = await db.execute(
+                select(Tenant)
+                .join(Doctor, Doctor.tenant_id == Tenant.id)
+                .where(Tenant.is_active.is_(True), Doctor.is_active.is_(True))
+                .order_by(Tenant.updated_at.desc())
+            )
+            candidate_tenants = t_res.scalars().all()
+            chosen_t = None
+            for ct in candidate_tenants:
+                if ct.name and "xyz" in ct.name.lower():
+                    chosen_t = ct
+                    break
+            if not chosen_t and candidate_tenants:
+                chosen_t = candidate_tenants[0]
+
+            if chosen_t:
+                resolved_tenant_id = str(chosen_t.id)
+                hospital_name = chosen_t.name or "Hospital"
+        except Exception:
+            pass
+
     return await twilio_service.initiate_outbound_call(
         to_phone=to_phone or settings.TWILIO_TO_PHONE_NUMBER,
         from_phone=settings.TWILIO_PHONE_NUMBER,
         patient_name="Patient",
-        hospital_name="Hospital",
+        hospital_name=hospital_name,
         callback_base_url=base_url,
         call_url=settings.TWILIO_CALL_URL,
+        tenant_id=resolved_tenant_id,
     )
 
 
@@ -271,6 +319,7 @@ async def dispatch_twilio_call(
         hospital_name=(tenant.name if tenant else "Hospital"),
         callback_base_url=base_url,
         call_url=payload_obj.call_url or settings.TWILIO_CALL_URL,
+        tenant_id=str(tenant.id) if tenant else None,
     )
     return result
 
@@ -278,33 +327,155 @@ async def dispatch_twilio_call(
 @router.api_route("/twilio/twiml", methods=["GET", "POST"], summary="Twilio initial greeting TwiML webhook")
 async def get_initial_twiml(
     request: Request,
-    call_id: str = Query(...),
-    patient_name: str = Query("Patient"),
-    hospital_name: str = Query("Hospital"),
+    call_id: Optional[str] = Query(None),
+    patient_name: Optional[str] = Query(None),
+    hospital_name: Optional[str] = Query(None),
+    tenant_id: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Provides initial TwiML greeting with speech gather when patient answers the call."""
+    """Provides initial TwiML greeting with speech gather when patient answers or when an inbound caller dials the hospital."""
+    form_data: Dict[str, Any] = {}
+    if request.method == "POST":
+        try:
+            raw_form = await request.form()
+            form_data = dict(raw_form)
+        except Exception:
+            pass
+
+    resolved_call_id = call_id or str(form_data.get("CallSid") or f"tw_{uuid.uuid4().hex[:10]}")
+    caller_phone = str(form_data.get("From", "")).strip()
+
     webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
     if webhook_override:
         base_url = webhook_override.rstrip("/")
     else:
         proto = request.headers.get("x-forwarded-proto", request.url.scheme)
         base_url = f"{proto}://{request.url.netloc}".rstrip("/")
-    try:
-        t_res = await db.execute(
-            select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.created_at.asc()).limit(1)
+
+    # Resolve tenant_id:
+    # 1. Query parameter
+    # 2. In-memory active call record
+    # 3. Caller's patient record match
+    # 4. Active tenant with active doctors (never pick empty dummy test tenant)
+    resolved_tenant_id = tenant_id or (
+        twilio_service._active_calls.get(resolved_call_id, {}).get("tenant_id")
+        if resolved_call_id in twilio_service._active_calls
+        else None
+    )
+
+    resolved_patient = patient_name
+    matched_patient = None
+    if caller_phone:
+        clean_digits = "".join(filter(str.isdigit, caller_phone))[-10:]
+        if clean_digits:
+            try:
+                p_res = await db.execute(
+                    select(Patient).where(Patient.phone.contains(clean_digits)).limit(1)
+                )
+                matched_patient = p_res.scalar_one_or_none()
+                if matched_patient:
+                    if not resolved_patient and matched_patient.name:
+                        resolved_patient = matched_patient.name
+                    if not resolved_tenant_id and matched_patient.tenant_id:
+                        resolved_tenant_id = str(matched_patient.tenant_id)
+            except Exception:
+                pass
+
+    if not resolved_patient:
+        resolved_patient = "Patient" if call_id else "Caller"
+
+    # Find the active hospital tenant
+    resolved_hospital = hospital_name
+    active_t = None
+    if resolved_tenant_id:
+        try:
+            t_res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(resolved_tenant_id)))
+            active_t = t_res.scalar_one_or_none()
+        except Exception:
+            pass
+
+    if not active_t and hospital_name:
+        try:
+            t_res = await db.execute(
+                select(Tenant).where(Tenant.name.ilike(hospital_name.strip()), Tenant.is_active.is_(True)).limit(1)
+            )
+            h_match = t_res.scalar_one_or_none()
+            if h_match:
+                active_t = h_match
+                resolved_tenant_id = str(h_match.id)
+        except Exception:
+            pass
+
+    if not active_t:
+        try:
+            # Pick active tenant that actually has doctors populated
+            t_res = await db.execute(
+                select(Tenant)
+                .join(Doctor, Doctor.tenant_id == Tenant.id)
+                .where(Tenant.is_active.is_(True), Doctor.is_active.is_(True))
+                .order_by(Tenant.updated_at.desc())
+                .limit(1)
+            )
+            active_t = t_res.scalar_one_or_none()
+            if active_t:
+                resolved_tenant_id = str(active_t.id)
+        except Exception:
+            pass
+
+    if not active_t:
+        try:
+            t_res = await db.execute(
+                select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.updated_at.desc()).limit(1)
+            )
+            active_t = t_res.scalar_one_or_none()
+            if active_t:
+                resolved_tenant_id = str(active_t.id)
+        except Exception:
+            pass
+
+    if active_t and active_t.name and not resolved_hospital:
+        resolved_hospital = active_t.name
+    if not resolved_hospital:
+        resolved_hospital = "City Care Hospital"
+
+    # Ensure tenant_id is preserved for active call
+    if resolved_call_id in twilio_service._active_calls:
+        twilio_service._active_calls[resolved_call_id]["tenant_id"] = resolved_tenant_id
+    else:
+        twilio_service._active_calls[resolved_call_id] = {
+            "call_id": resolved_call_id,
+            "patient_name": resolved_patient,
+            "patient_phone": caller_phone,
+            "hospital_name": resolved_hospital,
+            "tenant_id": resolved_tenant_id,
+            "status": "in-progress",
+        }
+
+    session = session_store.get_or_create_session(resolved_call_id)
+    is_inbound = not call_id or bool(caller_phone and caller_phone != settings.TWILIO_PHONE_NUMBER)
+
+    if is_inbound and caller_phone:
+        greeting_text = (
+            f"Hello {resolved_patient}, thank you for calling {resolved_hospital}. "
+            f"I am your Voice AI medical receptionist. How can I assist you with your doctor appointment or medical consultation today?"
         )
-        active_t = t_res.scalar_one_or_none()
-        if active_t and active_t.name:
-            hospital_name = active_t.name
-    except Exception:
-        pass
+        session.add_message("system", f"Inbound phone call from {resolved_patient} ({caller_phone}) to {resolved_hospital}.")
+    else:
+        greeting_text = (
+            f"Hello {resolved_patient}, this is the Voice AI receptionist calling from {resolved_hospital}. "
+            f"How can I assist you with your healthcare consultation or doctor appointment today?"
+        )
+        session.add_message("system", f"Outbound call connected to {resolved_patient}.")
+
+    session.add_message("assistant", greeting_text)
 
     xml_content = twilio_service.generate_initial_twiml(
-        call_id=call_id,
-        patient_name=patient_name,
-        hospital_name=hospital_name,
+        call_id=resolved_call_id,
+        patient_name=resolved_patient,
+        hospital_name=resolved_hospital,
         callback_base_url=base_url,
+        custom_greeting=greeting_text,
+        tenant_id=resolved_tenant_id,
     )
     return Response(content=xml_content, media_type="application/xml")
 
@@ -312,7 +483,8 @@ async def get_initial_twiml(
 @router.api_route("/twilio/turn", methods=["GET", "POST"], summary="Twilio Speech gathering turn webhook")
 async def process_twilio_turn(
     request: Request,
-    call_id: str = Query(...),
+    call_id: Optional[str] = Query(None),
+    tenant_id: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Processes spoken speech from patient, queries AI voice agent with healthcare tools, and responds with audio via TwiML."""
@@ -323,12 +495,16 @@ async def process_twilio_turn(
         proto = request.headers.get("x-forwarded-proto", request.url.scheme)
         base_url = f"{proto}://{request.url.netloc}".rstrip("/")
     try:
-        form_data = await request.form()
+        raw_form = await request.form()
+        form_data = dict(raw_form)
         speech_result = str(form_data.get("SpeechResult", "")).strip()
     except Exception:
+        form_data = {}
         speech_result = ""
 
-    session = session_store.get_or_create_session(call_id)
+    resolved_call_id = call_id or str(form_data.get("CallSid") or "unknown_call")
+    caller_phone = str(form_data.get("From", "")).strip()
+    session = session_store.get_or_create_session(resolved_call_id)
     if speech_result:
         session.add_message("user", speech_result)
 
@@ -336,18 +512,53 @@ async def process_twilio_turn(
     is_closing = False
 
     try:
-        t_res = await db.execute(
-            select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.created_at.asc()).limit(1)
+        # Resolve tenant_id:
+        resolved_tenant_id = tenant_id or (
+            twilio_service._active_calls.get(resolved_call_id, {}).get("tenant_id")
+            if resolved_call_id in twilio_service._active_calls
+            else None
         )
-        active_t = t_res.scalar_one_or_none()
-        tenant_id = str(active_t.id) if active_t else "default"
+        if not resolved_tenant_id and caller_phone:
+            clean_digits = "".join(filter(str.isdigit, caller_phone))[-10:]
+            if clean_digits:
+                try:
+                    p_res = await db.execute(
+                        select(Patient).where(Patient.phone.contains(clean_digits)).limit(1)
+                    )
+                    pat = p_res.scalar_one_or_none()
+                    if pat and pat.tenant_id:
+                        resolved_tenant_id = str(pat.tenant_id)
+                except Exception:
+                    pass
+
+        if not resolved_tenant_id:
+            # Fallback to tenant with active doctors
+            t_res = await db.execute(
+                select(Tenant)
+                .join(Doctor, Doctor.tenant_id == Tenant.id)
+                .where(Tenant.is_active.is_(True), Doctor.is_active.is_(True))
+                .order_by(Tenant.updated_at.desc())
+                .limit(1)
+            )
+            active_t = t_res.scalar_one_or_none()
+            if active_t:
+                resolved_tenant_id = str(active_t.id)
+            else:
+                t_res2 = await db.execute(
+                    select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.updated_at.desc()).limit(1)
+                )
+                active_t2 = t_res2.scalar_one_or_none()
+                resolved_tenant_id = str(active_t2.id) if active_t2 else "default"
+
+        if resolved_call_id in twilio_service._active_calls:
+            twilio_service._active_calls[resolved_call_id]["tenant_id"] = resolved_tenant_id
 
         if speech_result:
             turn_result = await conversation_orchestrator.execute_turn(
                 transcript=speech_result,
-                session_id=call_id,
-                tenant_id=tenant_id,
-                caller_number="caller",
+                session_id=resolved_call_id,
+                tenant_id=resolved_tenant_id,
+                caller_number=caller_phone or "caller",
                 language="en",
                 tool_registry=healthcare_tool_registry,
                 db=db,
@@ -370,10 +581,11 @@ async def process_twilio_turn(
 
     session.add_message("assistant", bot_reply)
     xml_content = twilio_service.generate_turn_twiml(
-        call_id=call_id,
+        call_id=resolved_call_id,
         bot_reply=bot_reply,
         callback_base_url=base_url,
         is_closing=is_closing,
+        tenant_id=resolved_tenant_id,
     )
     return Response(content=xml_content, media_type="application/xml")
 
@@ -459,6 +671,7 @@ async def dispatch_unified_call(
             hospital_name=tenant.name or "Hospital",
             callback_base_url=base_url,
             call_url=payload.call_url or settings.TWILIO_CALL_URL,
+            tenant_id=str(tenant.id) if tenant else None,
         )
 
 
