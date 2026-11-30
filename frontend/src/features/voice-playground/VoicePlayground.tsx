@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
   Phone,
+  PhoneCall,
   PhoneOff,
   Mic,
   MicOff,
@@ -103,6 +104,24 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [manualInput, setManualInput] = useState<string>("");
   const [callError, setCallError] = useState<string | null>(null);
+  const [isDialingTwilio, setIsDialingTwilio] = useState<boolean>(false);
+  const [twilioCallInfo, setTwilioCallInfo] = useState<any>(null);
+
+  const handleTwilioCall = async () => {
+    setIsDialingTwilio(true);
+    setTwilioCallInfo(null);
+    try {
+      const res = await apiClient.post<any>("/api/v1/telephony/twilio/direct-call");
+      setTwilioCallInfo(res);
+    } catch (err: any) {
+      setTwilioCallInfo({
+        status: "failed",
+        error: err?.response?.data?.detail || err?.message || "Failed to trigger call",
+      });
+    } finally {
+      setIsDialingTwilio(false);
+    }
+  };
 
   // Synchronous Refs to avoid race conditions & re-renders
   const roomRef = useRef<Room | null>(null);
@@ -905,6 +924,18 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
         </button>
       </div>
 
+      {/* Quick Twilio Call to .env Phone Button */}
+      <button
+        type="button"
+        onClick={handleTwilioCall}
+        disabled={isDialingTwilio}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-sm shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50"
+        title="Directly call +919328291692 via Twilio"
+      >
+        {isDialingTwilio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneCall className="h-3.5 w-3.5" />}
+        <span>{isDialingTwilio ? "Dialing..." : "Call 9328291692"}</span>
+      </button>
+
       {/* Reset Context */}
       <button
         type="button"
@@ -1070,20 +1101,34 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           {/* =========================================================================
               THE 3 CORE BUTTONS (CALL, MUTE, END) - STABLE, CLEAN & RIGID
               ========================================================================= */}
-          <div className="pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-center gap-4">
-            {/* BUTTON 1: CALL (When Idle / Ended) */}
-            {callStatus !== "connected" ? (
-              <button
-                type="button"
-                onClick={handleStartCall}
-                disabled={callStatus === "connecting"}
-                className="inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                title="Start Voice Call"
-              >
-                <Phone className="h-5 w-5" />
-                <span>Start Voice Call</span>
-              </button>
-            ) : (
+          <div className="pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347] flex flex-col items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {/* BUTTON 1: IN-BROWSER MIC VOICE CALL (When Idle / Ended) */}
+              {callStatus !== "connected" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleStartCall}
+                    disabled={callStatus === "connecting"}
+                    className="inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    title="Start Voice Call in Browser"
+                  >
+                    <Phone className="h-5 w-5" />
+                    <span>Start Voice Call</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTwilioCall}
+                    disabled={isDialingTwilio}
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/30 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                    title="Dispatch Real Cellular Call via Twilio to your phone (+919328291692)"
+                  >
+                    {isDialingTwilio ? <Loader2 className="h-5 w-5 animate-spin" /> : <PhoneCall className="h-5 w-5" />}
+                    <span>{isDialingTwilio ? "Dialing +919328291692..." : "Call +91 93282 91692 (Twilio)"}</span>
+                  </button>
+                </>
+              ) : (
               <>
                 {/* BUTTON 2: MUTE / UNMUTE (During Call) */}
                 <button
@@ -1117,6 +1162,66 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
                   <span>End Call</span>
                 </button>
               </>
+            )}
+            </div>
+
+            {/* Twilio Outbound Dispatch Feedback Banner */}
+            {twilioCallInfo && (
+              <div className={`w-full max-w-lg p-3 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-fade-in ${
+                twilioCallInfo.status === "queued"
+                  ? "bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200"
+                  : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200"
+              }`}>
+                <div className="flex items-center gap-2">
+                  <PhoneCall className="h-4 w-4 text-[#7c3aed] shrink-0" />
+                  <div>
+                    {twilioCallInfo.status === "queued" ? (
+                      <>
+                        <span className="font-bold">Twilio Call Dispatched: </span>
+                        <span>Dialing {twilioCallInfo.patient_phone || "+919328291692"} (SID: <span className="font-mono font-semibold">{twilioCallInfo.twilio_sid}</span>)</span>
+                      </>
+                    ) : (
+                      <div className="space-y-1">
+                        <div>
+                          <span className="font-bold">Call Error: </span>
+                          <span>{twilioCallInfo.error || twilioCallInfo.message || "Could not dispatch call"}</span>
+                        </div>
+                        {(String(twilioCallInfo.error || "").toLowerCase().includes("verified recipient") ||
+                          String(twilioCallInfo.error || "").toLowerCase().includes("trial")) && (
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                            👉 <strong>Twilio Trial Requirement:</strong> Verify{" "}
+                            <span className="font-mono">{twilioCallInfo.patient_phone || "+919328291692"}</span> under{" "}
+                            <a
+                              href="https://console.twilio.com/us1/develop/phone-numbers/manage/verified-caller-ids"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline font-bold hover:text-amber-900 dark:hover:text-amber-100"
+                            >
+                              Twilio Verified Caller IDs
+                            </a>{" "}
+                            and enable India in{" "}
+                            <a
+                              href="https://console.twilio.com/us1/develop/voice/settings/geo-permissions"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline font-bold hover:text-amber-900 dark:hover:text-amber-100"
+                            >
+                              Voice Geo Permissions
+                            </a>.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTwilioCallInfo(null)}
+                  className="text-xs font-bold text-[#7c3aed] hover:underline shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
             )}
           </div>
         </div>

@@ -198,6 +198,116 @@ class TestAPIEndpointsIntegration(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(comp_res["onboarding_status"], "COMPLETED")
 
+    def test_doctor_delete_and_reactivation_and_multitenant(self):
+        """Verify soft-delete reactivation and multi-tenant doctor email isolation."""
+        import uuid
+        s1 = uuid.uuid4().hex[:6]
+        s2 = uuid.uuid4().hex[:6]
+
+        # 1. Register Hospital A
+        status, h1 = self.make_request(
+            "POST",
+            "/auth/register-hospital",
+            {
+                "hospital_name": f"Hospital A {s1}",
+                "admin_name": "Admin One",
+                "admin_email": f"admin.{s1}@hospa.org",
+                "password": "ValidPassword123!",
+            },
+        )
+        self.assertEqual(status, 201)
+        token_a = h1["access_token"]
+
+        # 2. Add Dr. Rohit in Hospital A
+        doctor_email = f"rohit.{s1}@sharedclinic.org"
+        status, doc_a = self.make_request(
+            "POST",
+            "/doctors",
+            {
+                "full_name": "Dr. Rohit Gupta",
+                "email": doctor_email,
+                "specialization": "Cardiology",
+                "slot_duration_minutes": 20,
+                "consultation_fee": 1200,
+                "availabilities": [
+                    {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00", "is_available": True}
+                ],
+            },
+            token=token_a,
+        )
+        self.assertEqual(status, 201)
+        doc_id = doc_a["id"]
+
+        # 3. Soft-delete Dr. Rohit in Hospital A
+        status, _ = self.make_request("DELETE", f"/doctors/{doc_id}", token=token_a)
+        self.assertEqual(status, 204)
+
+        # 4. Verify Dr. Rohit is not in active roster
+        status, docs_list = self.make_request("GET", "/doctors", token=token_a)
+        self.assertEqual(status, 200)
+        self.assertFalse(any(d["id"] == doc_id for d in docs_list))
+
+        # 5. Re-add Dr. Rohit with updated specialization and fee in Hospital A
+        status, reactivated = self.make_request(
+            "POST",
+            "/doctors",
+            {
+                "full_name": "Dr. Rohit Gupta Senior",
+                "email": doctor_email,
+                "specialization": "Interventional Cardiology",
+                "slot_duration_minutes": 30,
+                "consultation_fee": 1500,
+                "availabilities": [
+                    {"day_of_week": 1, "start_time": "10:00", "end_time": "16:00", "is_available": True}
+                ],
+            },
+            token=token_a,
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(reactivated["id"], doc_id)
+        self.assertEqual(reactivated["specialization"], "Interventional Cardiology")
+        self.assertEqual(reactivated["full_name"], "Dr. Rohit Gupta Senior")
+        self.assertTrue(reactivated["is_active"])
+
+        # 6. Verify Dr. Rohit is back in active roster
+        status, docs_list2 = self.make_request("GET", "/doctors", token=token_a)
+        self.assertEqual(status, 200)
+        self.assertTrue(any(d["id"] == doc_id for d in docs_list2))
+
+        # 7. Register Hospital B (Multi-tenancy test)
+        status, h2 = self.make_request(
+            "POST",
+            "/auth/register-hospital",
+            {
+                "hospital_name": f"Hospital B {s2}",
+                "admin_name": "Admin Two",
+                "admin_email": f"admin.{s2}@hospb.org",
+                "password": "ValidPassword123!",
+            },
+        )
+        self.assertEqual(status, 201)
+        token_b = h2["access_token"]
+
+        # 8. Add doctor with SAME email in Hospital B - must succeed!
+        status, doc_b = self.make_request(
+            "POST",
+            "/doctors",
+            {
+                "full_name": "Dr. Rohit Gupta",
+                "email": doctor_email,
+                "specialization": "Visiting Consultant",
+                "slot_duration_minutes": 15,
+                "consultation_fee": 2000,
+                "availabilities": [
+                    {"day_of_week": 4, "start_time": "14:00", "end_time": "18:00", "is_available": True}
+                ],
+            },
+            token=token_b,
+        )
+        self.assertEqual(status, 201, f"Failed cross-tenant doctor creation: {doc_b}")
+        self.assertNotEqual(doc_b["id"], doc_id)
+        self.assertEqual(doc_b["tenant_id"], h2["user"]["tenant_id"])
+
 
 if __name__ == "__main__":
     unittest.main()

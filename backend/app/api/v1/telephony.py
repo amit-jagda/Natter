@@ -12,15 +12,22 @@ from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.llm.factory import get_llm_gateway
 from app.api.deps import get_current_tenant, get_current_user
 from app.core.config import settings
+from app.database.session import get_db
+from app.models.doctor import Doctor
+from app.models.patient import Patient
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.services.conversation.orchestrator import conversation_orchestrator
 from app.services.exotel_service import exotel_service
 from app.services.livekit_service import livekit_telephony_service
 from app.services.session_store import session_store
+from app.services.tools.healthcare_tools import healthcare_tool_registry
 from app.services.twilio_service import twilio_service
 
 logger = logging.getLogger(__name__)
@@ -206,9 +213,10 @@ async def process_telephony_turn(
 
 
 class TwilioCallRequest(BaseModel):
-    patient_name: str = Field(..., description="Full name of the patient")
-    patient_phone: str = Field(..., description="Mobile number of the patient")
-    hospital_phone: Optional[str] = Field(None, description="Hospital caller ID phone number")
+    patient_name: Optional[str] = Field("Patient", description="Full name of the patient")
+    patient_phone: Optional[str] = Field(None, description="Mobile number of the patient (defaults to TWILIO_TO_PHONE_NUMBER from .env)")
+    hospital_phone: Optional[str] = Field(None, description="Hospital caller ID phone number (defaults to TWILIO_PHONE_NUMBER from .env)")
+    call_url: Optional[str] = Field(None, description="Custom Twilio webhook URL (defaults to TWILIO_CALL_URL from .env)")
 
 
 @router.get("/twilio/config-status", summary="Check Twilio configuration status")
@@ -218,82 +226,366 @@ async def get_twilio_status() -> Dict[str, Any]:
         "configured": twilio_service.is_configured,
         "account_sid_present": bool(twilio_service.account_sid),
         "auth_token_present": bool(twilio_service.auth_token),
-        "phone_number": twilio_service.default_phone or "Not configured (will use hospital SIM caller ID)",
+        "from_phone_number": twilio_service.default_phone or "Not configured",
+        "to_phone_number": twilio_service.default_to_phone or settings.TWILIO_TO_PHONE_NUMBER or "Not configured",
+        "call_url": twilio_service.default_call_url or settings.TWILIO_CALL_URL or "Default TwiML",
     }
+
+
+@router.post("/twilio/direct-call", summary="Directly initiate Twilio outbound call using .env parameters")
+async def direct_twilio_call(
+    request: Request,
+    to_phone: Optional[str] = Query(None, description="Optional recipient phone number override"),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Directly triggers outbound Twilio call using environment configuration."""
+    base_url = str(request.base_url).rstrip("/")
+    resolved_tenant_id = None
+    hospital_name = "Hospital"
+
+    # 1. Try resolving tenant from user's JWT Authorization token
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        try:
+            token = auth_header.split(" ", 1)[1]
+            from app.core.security import decode_token
+            payload = decode_token(token)
+            t_id_str = payload.get("tenant_id")
+            if t_id_str:
+                res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(t_id_str)))
+                t_user = res.scalar_one_or_none()
+                if t_user:
+                    resolved_tenant_id = str(t_user.id)
+                    hospital_name = t_user.name or "Hospital"
+        except Exception:
+            pass
+
+    # 2. Fallback: select tenant with active registered doctors, preferring named hospitals (e.g. xyz)
+    if not resolved_tenant_id:
+        try:
+            t_res = await db.execute(
+                select(Tenant)
+                .join(Doctor, Doctor.tenant_id == Tenant.id)
+                .where(Tenant.is_active.is_(True), Doctor.is_active.is_(True))
+                .order_by(Tenant.updated_at.desc())
+            )
+            candidate_tenants = t_res.scalars().all()
+            chosen_t = None
+            for ct in candidate_tenants:
+                if ct.name and "xyz" in ct.name.lower():
+                    chosen_t = ct
+                    break
+            if not chosen_t and candidate_tenants:
+                chosen_t = candidate_tenants[0]
+
+            if chosen_t:
+                resolved_tenant_id = str(chosen_t.id)
+                hospital_name = chosen_t.name or "Hospital"
+        except Exception:
+            pass
+
+    return await twilio_service.initiate_outbound_call(
+        to_phone=to_phone or settings.TWILIO_TO_PHONE_NUMBER,
+        from_phone=settings.TWILIO_PHONE_NUMBER,
+        patient_name="Patient",
+        hospital_name=hospital_name,
+        callback_base_url=base_url,
+        call_url=settings.TWILIO_CALL_URL,
+        tenant_id=resolved_tenant_id,
+    )
 
 
 @router.post("/twilio/call", summary="Dispatch real outbound phone call via Twilio to patient")
 async def dispatch_twilio_call(
-    payload: TwilioCallRequest,
     request: Request,
+    payload: Optional[TwilioCallRequest] = None,
     tenant: Tenant = Depends(get_current_tenant),
 ) -> Dict[str, Any]:
     """Places an outbound telephone call to the patient's real phone via Twilio."""
-    hospital_number = (payload.hospital_phone or tenant.phone_number or "").strip()
-    if not hospital_number:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Hospital phone number is not configured in Hospital Profile. Please configure your hospital phone number before making calls.",
-        )
+    payload_obj = payload or TwilioCallRequest()
+    target_to = payload_obj.patient_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+    hospital_number = (
+        payload_obj.hospital_phone
+        or (tenant.phone_number if tenant else None)
+        or settings.TWILIO_PHONE_NUMBER
+        or "+17372508034"
+    ).strip()
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = str(request.base_url).rstrip("/") if request else "http://localhost:8000"
     result = await twilio_service.initiate_outbound_call(
-        to_phone=payload.patient_phone,
+        to_phone=target_to,
         from_phone=hospital_number,
-        patient_name=payload.patient_name,
-        hospital_name=tenant.name or "Hospital",
+        patient_name=payload_obj.patient_name or "Patient",
+        hospital_name=(tenant.name if tenant else "Hospital"),
         callback_base_url=base_url,
+        call_url=payload_obj.call_url or settings.TWILIO_CALL_URL,
+        tenant_id=str(tenant.id) if tenant else None,
     )
     return result
 
 
-@router.post("/twilio/twiml", summary="Twilio initial greeting TwiML webhook")
+@router.api_route("/twilio/twiml", methods=["GET", "POST"], summary="Twilio initial greeting TwiML webhook")
 async def get_initial_twiml(
     request: Request,
-    call_id: str = Query(...),
-    patient_name: str = Query("Patient"),
-    hospital_name: str = Query("Hospital"),
+    call_id: Optional[str] = Query(None),
+    patient_name: Optional[str] = Query(None),
+    hospital_name: Optional[str] = Query(None),
+    tenant_id: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Provides initial TwiML greeting with speech gather when patient answers the call."""
-    base_url = str(request.base_url).rstrip("/")
+    """Provides initial TwiML greeting with speech gather when patient answers or when an inbound caller dials the hospital."""
+    form_data: Dict[str, Any] = {}
+    if request.method == "POST":
+        try:
+            raw_form = await request.form()
+            form_data = dict(raw_form)
+        except Exception:
+            pass
+
+    resolved_call_id = call_id or str(form_data.get("CallSid") or f"tw_{uuid.uuid4().hex[:10]}")
+    caller_phone = str(form_data.get("From", "")).strip()
+
+    webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
+    if webhook_override:
+        base_url = webhook_override.rstrip("/")
+    else:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        base_url = f"{proto}://{request.url.netloc}".rstrip("/")
+
+    # Resolve tenant_id:
+    # 1. Query parameter
+    # 2. In-memory active call record
+    # 3. Caller's patient record match
+    # 4. Active tenant with active doctors (never pick empty dummy test tenant)
+    resolved_tenant_id = tenant_id or (
+        twilio_service._active_calls.get(resolved_call_id, {}).get("tenant_id")
+        if resolved_call_id in twilio_service._active_calls
+        else None
+    )
+
+    resolved_patient = patient_name
+    matched_patient = None
+    if caller_phone:
+        clean_digits = "".join(filter(str.isdigit, caller_phone))[-10:]
+        if clean_digits:
+            try:
+                p_res = await db.execute(
+                    select(Patient).where(Patient.phone.contains(clean_digits)).limit(1)
+                )
+                matched_patient = p_res.scalar_one_or_none()
+                if matched_patient:
+                    if not resolved_patient and matched_patient.name:
+                        resolved_patient = matched_patient.name
+                    if not resolved_tenant_id and matched_patient.tenant_id:
+                        resolved_tenant_id = str(matched_patient.tenant_id)
+            except Exception:
+                pass
+
+    if not resolved_patient:
+        resolved_patient = "Patient" if call_id else "Caller"
+
+    # Find the active hospital tenant
+    resolved_hospital = hospital_name
+    active_t = None
+    if resolved_tenant_id:
+        try:
+            t_res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(resolved_tenant_id)))
+            active_t = t_res.scalar_one_or_none()
+        except Exception:
+            pass
+
+    if not active_t and hospital_name:
+        try:
+            t_res = await db.execute(
+                select(Tenant).where(Tenant.name.ilike(hospital_name.strip()), Tenant.is_active.is_(True)).limit(1)
+            )
+            h_match = t_res.scalar_one_or_none()
+            if h_match:
+                active_t = h_match
+                resolved_tenant_id = str(h_match.id)
+        except Exception:
+            pass
+
+    if not active_t:
+        try:
+            # Pick active tenant that actually has doctors populated
+            t_res = await db.execute(
+                select(Tenant)
+                .join(Doctor, Doctor.tenant_id == Tenant.id)
+                .where(Tenant.is_active.is_(True), Doctor.is_active.is_(True))
+                .order_by(Tenant.updated_at.desc())
+                .limit(1)
+            )
+            active_t = t_res.scalar_one_or_none()
+            if active_t:
+                resolved_tenant_id = str(active_t.id)
+        except Exception:
+            pass
+
+    if not active_t:
+        try:
+            t_res = await db.execute(
+                select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.updated_at.desc()).limit(1)
+            )
+            active_t = t_res.scalar_one_or_none()
+            if active_t:
+                resolved_tenant_id = str(active_t.id)
+        except Exception:
+            pass
+
+    if active_t and active_t.name and not resolved_hospital:
+        resolved_hospital = active_t.name
+    if not resolved_hospital:
+        resolved_hospital = "City Care Hospital"
+
+    # Ensure tenant_id is preserved for active call
+    if resolved_call_id in twilio_service._active_calls:
+        twilio_service._active_calls[resolved_call_id]["tenant_id"] = resolved_tenant_id
+    else:
+        twilio_service._active_calls[resolved_call_id] = {
+            "call_id": resolved_call_id,
+            "patient_name": resolved_patient,
+            "patient_phone": caller_phone,
+            "hospital_name": resolved_hospital,
+            "tenant_id": resolved_tenant_id,
+            "status": "in-progress",
+        }
+
+    session = session_store.get_or_create_session(resolved_call_id)
+    is_inbound = not call_id or bool(caller_phone and caller_phone != settings.TWILIO_PHONE_NUMBER)
+
+    if is_inbound and caller_phone:
+        greeting_text = (
+            f"Hello {resolved_patient}, thank you for calling {resolved_hospital}. "
+            f"I am your Voice AI medical receptionist. How can I assist you with your doctor appointment or medical consultation today?"
+        )
+        session.add_message("system", f"Inbound phone call from {resolved_patient} ({caller_phone}) to {resolved_hospital}.")
+    else:
+        greeting_text = (
+            f"Hello {resolved_patient}, this is the Voice AI receptionist calling from {resolved_hospital}. "
+            f"How can I assist you with your healthcare consultation or doctor appointment today?"
+        )
+        session.add_message("system", f"Outbound call connected to {resolved_patient}.")
+
+    session.add_message("assistant", greeting_text)
+
     xml_content = twilio_service.generate_initial_twiml(
-        call_id=call_id,
-        patient_name=patient_name,
-        hospital_name=hospital_name,
+        call_id=resolved_call_id,
+        patient_name=resolved_patient,
+        hospital_name=resolved_hospital,
         callback_base_url=base_url,
+        custom_greeting=greeting_text,
+        tenant_id=resolved_tenant_id,
     )
     return Response(content=xml_content, media_type="application/xml")
 
 
-@router.post("/twilio/turn", summary="Twilio Speech gathering turn webhook")
+@router.api_route("/twilio/turn", methods=["GET", "POST"], summary="Twilio Speech gathering turn webhook")
 async def process_twilio_turn(
     request: Request,
-    call_id: str = Query(...),
+    call_id: Optional[str] = Query(None),
+    tenant_id: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Processes spoken speech from patient, queries LLM, and responds with audio via TwiML."""
-    base_url = str(request.base_url).rstrip("/")
-    form_data = await request.form()
-    speech_result = str(form_data.get("SpeechResult", "")).strip()
+    """Processes spoken speech from patient, queries AI voice agent with healthcare tools, and responds with audio via TwiML."""
+    webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
+    if webhook_override:
+        base_url = webhook_override.rstrip("/")
+    else:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        base_url = f"{proto}://{request.url.netloc}".rstrip("/")
+    try:
+        raw_form = await request.form()
+        form_data = dict(raw_form)
+        speech_result = str(form_data.get("SpeechResult", "")).strip()
+    except Exception:
+        form_data = {}
+        speech_result = ""
 
-    session = session_store.get_or_create_session(call_id)
+    resolved_call_id = call_id or str(form_data.get("CallSid") or "unknown_call")
+    caller_phone = str(form_data.get("From", "")).strip()
+    session = session_store.get_or_create_session(resolved_call_id)
     if speech_result:
         session.add_message("user", speech_result)
 
+    bot_reply = "Thank you for contacting our hospital. How can I help you today?"
+    is_closing = False
+
     try:
-        llm = get_llm_gateway()
-        llm_res = await llm.generate_response(session.get_messages())
-        bot_reply = llm_res.text.strip()
+        # Resolve tenant_id:
+        resolved_tenant_id = tenant_id or (
+            twilio_service._active_calls.get(resolved_call_id, {}).get("tenant_id")
+            if resolved_call_id in twilio_service._active_calls
+            else None
+        )
+        if not resolved_tenant_id and caller_phone:
+            clean_digits = "".join(filter(str.isdigit, caller_phone))[-10:]
+            if clean_digits:
+                try:
+                    p_res = await db.execute(
+                        select(Patient).where(Patient.phone.contains(clean_digits)).limit(1)
+                    )
+                    pat = p_res.scalar_one_or_none()
+                    if pat and pat.tenant_id:
+                        resolved_tenant_id = str(pat.tenant_id)
+                except Exception:
+                    pass
+
+        if not resolved_tenant_id:
+            # Fallback to tenant with active doctors
+            t_res = await db.execute(
+                select(Tenant)
+                .join(Doctor, Doctor.tenant_id == Tenant.id)
+                .where(Tenant.is_active.is_(True), Doctor.is_active.is_(True))
+                .order_by(Tenant.updated_at.desc())
+                .limit(1)
+            )
+            active_t = t_res.scalar_one_or_none()
+            if active_t:
+                resolved_tenant_id = str(active_t.id)
+            else:
+                t_res2 = await db.execute(
+                    select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.updated_at.desc()).limit(1)
+                )
+                active_t2 = t_res2.scalar_one_or_none()
+                resolved_tenant_id = str(active_t2.id) if active_t2 else "default"
+
+        if resolved_call_id in twilio_service._active_calls:
+            twilio_service._active_calls[resolved_call_id]["tenant_id"] = resolved_tenant_id
+
+        if speech_result:
+            turn_result = await conversation_orchestrator.execute_turn(
+                transcript=speech_result,
+                session_id=resolved_call_id,
+                tenant_id=resolved_tenant_id,
+                caller_number=caller_phone or "caller",
+                language="en",
+                tool_registry=healthcare_tool_registry,
+                db=db,
+            )
+            bot_reply = turn_result.response_text.strip()
+            is_closing = (
+                turn_result.action_signal == "call_completed"
+                or any(w in speech_result.lower() for w in ["bye", "goodbye", "done", "no thank you", "thank you bye"])
+            )
+        else:
+            bot_reply = "I did not catch that clearly. Could you please repeat how our care team can help you?"
     except Exception as exc:
-        logger.warning(f"Twilio LLM fallback triggered: {exc}")
-        bot_reply = "Thank you for sharing your feedback with our hospital care team. Is there anything else we can assist you with?"
+        logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
+        try:
+            llm = get_llm_gateway()
+            llm_res = await llm.generate_response(session.get_messages())
+            bot_reply = llm_res.text.strip()
+        except Exception:
+            bot_reply = "Thank you for calling. Our hospital receptionist is available to assist you with appointment bookings and doctor schedules."
 
     session.add_message("assistant", bot_reply)
-    is_closing = any(w in speech_result.lower() for w in ["bye", "thank you", "thanks", "done", "no"])
     xml_content = twilio_service.generate_turn_twiml(
-        call_id=call_id,
+        call_id=resolved_call_id,
         bot_reply=bot_reply,
         callback_base_url=base_url,
         is_closing=is_closing,
+        tenant_id=resolved_tenant_id,
     )
     return Response(content=xml_content, media_type="application/xml")
 
@@ -312,10 +604,11 @@ async def twilio_status_callback(
 
 
 class UnifiedCallRequest(BaseModel):
-    patient_name: str = Field(..., description="Full name of the patient")
-    patient_phone: str = Field(..., description="Mobile number of the patient")
+    patient_name: Optional[str] = Field("Patient", description="Full name of the patient")
+    patient_phone: Optional[str] = Field(None, description="Mobile number of the patient (defaults to TWILIO_TO_PHONE_NUMBER in .env)")
     hospital_phone: Optional[str] = Field(None, description="Hospital caller ID phone number")
     provider: Optional[str] = Field(None, description="Optional override provider ('twilio' or 'exotel')")
+    call_url: Optional[str] = Field(None, description="Optional custom webhook or template URL")
 
 
 @router.get("/provider-status", summary="Get status of all configured telephony providers")
@@ -329,6 +622,8 @@ async def get_telephony_providers_status() -> Dict[str, Any]:
             "configured": twilio_service.is_configured,
             "account_sid_present": bool(twilio_service.account_sid),
             "phone_number": twilio_service.default_phone or "Will use hospital caller ID",
+            "to_phone_number": settings.TWILIO_TO_PHONE_NUMBER or "+919328291692",
+            "call_url": settings.TWILIO_CALL_URL,
         },
         "exotel": {
             "configured": exotel_service.is_configured,
@@ -346,33 +641,37 @@ async def dispatch_unified_call(
     tenant: Tenant = Depends(get_current_tenant),
 ) -> Dict[str, Any]:
     """Dynamically routes call to Twilio or Exotel based on CALLING_PROVIDER in .env."""
-    hospital_number = (payload.hospital_phone or tenant.phone_number or "").strip()
-    if not hospital_number:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Hospital phone number is not configured in Hospital Profile. Please configure your hospital phone number before making calls.",
-        )
+    target_to = payload.patient_phone or settings.TWILIO_TO_PHONE_NUMBER or "+919328291692"
+    hospital_number = (
+        payload.hospital_phone
+        or (tenant.phone_number if tenant else None)
+        or settings.TWILIO_PHONE_NUMBER
+        or "+17372508034"
+    ).strip()
 
     base_url = str(request.base_url).rstrip("/")
     target_provider = (payload.provider or settings.ACTIVE_CALLING_PROVIDER).strip().lower()
+    patient_name = payload.patient_name or "Patient"
 
     if target_provider == "exotel":
-        logger.info(f"Routing outbound call to Exotel for patient {payload.patient_name} ({payload.patient_phone})")
+        logger.info(f"Routing outbound call to Exotel for patient {patient_name} ({target_to})")
         return await exotel_service.initiate_outbound_call(
-            to_phone=payload.patient_phone,
+            to_phone=target_to,
             from_phone=hospital_number,
-            patient_name=payload.patient_name,
+            patient_name=patient_name,
             hospital_name=tenant.name or "Hospital",
             callback_base_url=base_url,
         )
     else:
-        logger.info(f"Routing outbound call to Twilio for patient {payload.patient_name} ({payload.patient_phone})")
+        logger.info(f"Routing outbound call to Twilio for patient {patient_name} ({target_to})")
         return await twilio_service.initiate_outbound_call(
-            to_phone=payload.patient_phone,
+            to_phone=target_to,
             from_phone=hospital_number,
-            patient_name=payload.patient_name,
+            patient_name=patient_name,
             hospital_name=tenant.name or "Hospital",
             callback_base_url=base_url,
+            call_url=payload.call_url or settings.TWILIO_CALL_URL,
+            tenant_id=str(tenant.id) if tenant else None,
         )
 
 
