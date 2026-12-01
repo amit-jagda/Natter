@@ -34,6 +34,7 @@ import {
   RefreshCw,
   Cable,
   BarChart3,
+  Settings,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import {
@@ -49,6 +50,7 @@ import { UsersTab } from "./components/UsersTab";
 import { DutyRosterDashboard } from "./components/DutyRosterDashboard";
 import { ConnectorsTab } from "./components/ConnectorsTab";
 import { AnalyticsTab } from "./components/AnalyticsTab";
+import { AgentConfigTab } from "./components/AgentConfigTab";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const DAYS_OF_WEEK = [
@@ -63,7 +65,7 @@ const DAYS_OF_WEEK = [
 
 const SLOT_DURATIONS = [15, 30, 45, 60];
 
-type TabType = "dashboard" | "doctors" | "patients" | "users" | "voice" | "profile" | "connectors" | "analytics";
+type TabType = "dashboard" | "doctors" | "patients" | "users" | "voice" | "profile" | "connectors" | "analytics" | "settings";
 
 export const HospitalDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -89,7 +91,7 @@ export const HospitalDashboard: React.FC = () => {
       setActiveTab("voice");
     } else if (
       tabParam &&
-      ["dashboard", "doctors", "patients", "users", "voice", "profile", "connectors", "analytics"].includes(tabParam)
+      ["dashboard", "doctors", "patients", "users", "voice", "profile", "connectors", "analytics", "settings"].includes(tabParam)
     ) {
       setActiveTab(tabParam as TabType);
     }
@@ -1050,6 +1052,11 @@ export const HospitalDashboard: React.FC = () => {
       label: "Performance",
       icon: BarChart3,
     },
+    {
+      id: "settings",
+      label: "Configuration",
+      icon: Settings,
+    },
   ];
 
   return (
@@ -1317,6 +1324,7 @@ export const HospitalDashboard: React.FC = () => {
                     {activeTab === "profile" && "Hospital profile"}
                     {activeTab === "connectors" && "Connectors & Integrations"}
                     {activeTab === "analytics" && "Performance"}
+                    {activeTab === "settings" && "Configuration"}
                   </h1>
                   {isOperator && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/50">
@@ -1333,6 +1341,7 @@ export const HospitalDashboard: React.FC = () => {
                   {activeTab === "profile" && "Contact lines, location and clinic operating hours"}
                   {activeTab === "connectors" && "Live sync doctor appointments with Google Calendar, Google Sheets, and Radicale CalDAV"}
                   {activeTab === "analytics" && "Call intelligence, agent quality scores, customer demand trends, and operational insights"}
+                  {activeTab === "settings" && "Manage AI prompt sections, silent registration mode, and priority calling number"}
                 </p>
               </div>
 
@@ -2698,6 +2707,13 @@ export const HospitalDashboard: React.FC = () => {
               showToast={showToast}
               portalContainer={headerActionsPortalNode}
             />
+          )}
+
+          {/* =========================================================================
+              VIEW 8: VOICE AI CONFIGURATION & PROMPT SETTINGS
+              ========================================================================= */}
+          {activeTab === "settings" && (
+            <AgentConfigTab isOperator={isOperator} />
           )}
         </div>
       </main>

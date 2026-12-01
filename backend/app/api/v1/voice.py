@@ -31,11 +31,14 @@ from app.schemas.voice import (
     ChatTurnResponse,
     ProviderStatusItem,
     SessionResetResponse,
+    SynthesizeSpeechRequest,
+    SynthesizeSpeechResponse,
     VoiceProvidersStatusResponse,
     VoiceTurnResponse,
     VoiceTurnTimingsSchema,
 )
 from app.services.conversation.orchestrator import conversation_orchestrator
+from app.services.conversation.prompts import normalize_agent_config
 from app.services.conversation.session_store import conversation_session_store
 from app.services.session_store import session_store
 from app.services.tools.healthcare_tools import healthcare_tool_registry
@@ -57,7 +60,9 @@ MAX_AUDIO_BYTES = 15 * 1024 * 1024  # 15 MB limit
 )
 async def process_voice_turn(
     audio: UploadFile = File(..., description="Audio recording file from frontend"),
-    session_id: Optional[str] = Form(None, description="Active session ID or empty to generate new"),
+    session_id: Optional[str] = Form(
+        None, description="Active session ID or empty to generate new"
+    ),
     language: Optional[str] = Form("en", description="Spoken language hint ('en', 'hi')"),
     db: AsyncSession = Depends(get_db),
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
@@ -71,7 +76,9 @@ async def process_voice_turn(
     # Read audio content into memory
     audio_bytes = await audio.read()
     if len(audio_bytes) > MAX_AUDIO_BYTES:
-        raise BadRequestException(f"Audio file exceeds maximum size of {MAX_AUDIO_BYTES // (1024*1024)}MB.")
+        raise BadRequestException(
+            f"Audio file exceeds maximum size of {MAX_AUDIO_BYTES // (1024 * 1024)}MB."
+        )
 
     content_type = audio.content_type or "audio/wav"
 
@@ -123,9 +130,13 @@ async def process_voice_turn(
 )
 async def process_voice_turn_stream(
     audio: UploadFile = File(..., description="Audio recording file from frontend"),
-    session_id: Optional[str] = Form(None, description="Active session ID or empty to generate new"),
+    session_id: Optional[str] = Form(
+        None, description="Active session ID or empty to generate new"
+    ),
     language: Optional[str] = Form("en", description="Spoken language hint ('en', 'hi')"),
-    prefix_transcript: Optional[str] = Form(None, description="Optional carried-over transcript from interrupted clause"),
+    prefix_transcript: Optional[str] = Form(
+        None, description="Optional carried-over transcript from interrupted clause"
+    ),
     db: AsyncSession = Depends(get_db),
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> StreamingResponse:
@@ -135,7 +146,9 @@ async def process_voice_turn_stream(
 
     audio_bytes = await audio.read()
     if len(audio_bytes) > MAX_AUDIO_BYTES:
-        raise BadRequestException(f"Audio file exceeds maximum size of {MAX_AUDIO_BYTES // (1024*1024)}MB.")
+        raise BadRequestException(
+            f"Audio file exceeds maximum size of {MAX_AUDIO_BYTES // (1024 * 1024)}MB."
+        )
 
     content_type = audio.content_type or "audio/wav"
 
@@ -251,14 +264,21 @@ async def process_chat_turn(
                 resolved_tenant_id = str(matched_tenant.id)
             else:
                 # Fallback for playground DID: prioritize the active hospital tenant matching configured telephony number (9328291692)
-                configured_phone = getattr(settings, "TWILIO_PHONE_NUMBER", "") or getattr(settings, "EXOTEL_CALLER_ID", "") or "9328291692"
+                configured_phone = (
+                    getattr(settings, "TWILIO_PHONE_NUMBER", "")
+                    or getattr(settings, "EXOTEL_CALLER_ID", "")
+                    or "9328291692"
+                )
                 clean_cfg = re.sub(r"\D", "", configured_phone)
                 active_tenant = None
                 if clean_cfg:
                     t_res = await db.execute(
                         select(Tenant)
                         .where(Tenant.is_active.is_(True))
-                        .where((Tenant.phone_number == clean_cfg) | (Tenant.phone_number.endswith(clean_cfg[-10:])))
+                        .where(
+                            (Tenant.phone_number == clean_cfg)
+                            | (Tenant.phone_number.endswith(clean_cfg[-10:]))
+                        )
                         .limit(1)
                     )
                     active_tenant = t_res.scalar_one_or_none()
@@ -273,7 +293,12 @@ async def process_chat_turn(
                     active_tenant = t_res.scalar_one_or_none()
 
                 if not active_tenant:
-                    t_res2 = await db.execute(select(Tenant).where(Tenant.is_active.is_(True)).order_by(Tenant.created_at.asc()).limit(1))
+                    t_res2 = await db.execute(
+                        select(Tenant)
+                        .where(Tenant.is_active.is_(True))
+                        .order_by(Tenant.created_at.asc())
+                        .limit(1)
+                    )
                     active_tenant = t_res2.scalar_one_or_none()
 
                 if active_tenant:
@@ -285,13 +310,34 @@ async def process_chat_turn(
             detail="Unable to resolve active hospital tenant. Please provide a valid dialed_number (DID) or tenant_id.",
         )
 
+    # Resolve tenant agent config (override calling number takes first priority over patient phone)
+    effective_caller_phone = payload.caller_phone
+    try:
+        t_cfg_res = await db.execute(
+            select(Tenant).where(Tenant.id == uuid.UUID(resolved_tenant_id))
+        )
+        t_cfg_row = t_cfg_res.scalar_one_or_none()
+        raw_agent_cfg = (
+            t_cfg_row.settings.get("agent_config")
+            if t_cfg_row is not None and isinstance(getattr(t_cfg_row, "settings", None), dict)
+            else None
+        )
+        agent_cfg = normalize_agent_config(raw_agent_cfg)
+        if agent_cfg.get("override_calling_number_enabled") and agent_cfg.get(
+            "override_calling_number"
+        ):
+            effective_caller_phone = agent_cfg["override_calling_number"]
+    except Exception:
+        pass
+
     # 3. Execute conversational turn
     turn_result = await conversation_orchestrator.execute_turn(
         transcript=payload.transcript,
         session_id=payload.session_id,
         tenant_id=resolved_tenant_id,
-        caller_number=payload.caller_phone,
+        caller_number=effective_caller_phone,
         language=payload.language or "en",
+        call_direction=payload.call_direction,
         tool_registry=healthcare_tool_registry,
         db=db,
     )
@@ -302,7 +348,9 @@ async def process_chat_turn(
     try:
         clean_text = sanitize_text_for_tts(turn_result.response_text)
         detected_script = detect_text_script(clean_text)
-        speech_lang = detected_script if detected_script in ("hi", "gu") else (payload.language or "en")
+        speech_lang = (
+            detected_script if detected_script in ("hi", "gu") else (payload.language or "en")
+        )
         tts_result = await voice_orchestrator.synthesize_smart_speech(
             clean_text,
             language=speech_lang,
@@ -316,6 +364,7 @@ async def process_chat_turn(
     # 5. Record/update session in PostgreSQL for BI analytics tracking
     try:
         from app.services.analytics.session_logger import record_or_update_session
+
         conv_state = await conversation_session_store.get_session_async(turn_result.session_id)
         transcript_lines = []
         if conv_state and conv_state.messages:
@@ -323,13 +372,17 @@ async def process_chat_turn(
                 if m.role in ("user", "assistant") and m.content:
                     speaker = "Caller" if m.role == "user" else "Assistant"
                     transcript_lines.append(f"{speaker}: {m.content}")
-        full_transcript = "\n".join(transcript_lines) if transcript_lines else f"Caller: {payload.transcript}\nAssistant: {turn_result.response_text}"
+        full_transcript = (
+            "\n".join(transcript_lines)
+            if transcript_lines
+            else f"Caller: {payload.transcript}\nAssistant: {turn_result.response_text}"
+        )
         await record_or_update_session(
             db=db,
             session_id=turn_result.session_id,
             tenant_id=resolved_tenant_id,
             transcript=full_transcript,
-            caller_phone=payload.caller_phone,
+            caller_phone=effective_caller_phone,
             dialed_number=payload.dialed_number,
             channel="voice_playground",
             status=turn_result.conversation_status or "completed",
@@ -450,3 +503,32 @@ async def reset_session(session_id: str) -> SessionResetResponse:
         message="Conversation session context has been reset successfully.",
     )
 
+
+@router.post(
+    "/tts",
+    response_model=SynthesizeSpeechResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Synthesize speech audio using the active backend TTS voice",
+)
+async def synthesize_speech(payload: SynthesizeSpeechRequest) -> SynthesizeSpeechResponse:
+    """Synthesize speech audio for client-side system prompts (e.g. inactivity nudges/goodbyes)."""
+    clean_text = sanitize_text_for_tts(payload.text)
+    if not clean_text:
+        return SynthesizeSpeechResponse()
+    try:
+        detected_script = detect_text_script(clean_text)
+        speech_lang = (
+            detected_script if detected_script in ("hi", "gu") else (payload.language or "en")
+        )
+        tts_result = await voice_orchestrator.synthesize_smart_speech(
+            clean_text,
+            language=speech_lang,
+        )
+        if tts_result and tts_result.audio:
+            return SynthesizeSpeechResponse(
+                audio_base64=base64.b64encode(tts_result.audio).decode("ascii"),
+                audio_mime_type=tts_result.content_type,
+            )
+    except Exception as exc:
+        logger.warning("Direct TTS synthesis failed: %s", exc)
+    return SynthesizeSpeechResponse()

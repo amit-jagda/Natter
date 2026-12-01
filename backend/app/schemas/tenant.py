@@ -19,6 +19,7 @@ TIME_REGEX = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$")
 
 class OperatingHoursItem(BaseModel):
     """Single day operating hours representation."""
+
     model_config = ConfigDict(from_attributes=True)
 
     day_of_week: int = Field(ge=0, le=6, description="0=Monday, 6=Sunday")
@@ -45,8 +46,16 @@ class OperatingHoursItem(BaseModel):
         if self.is_closed:
             return self
         if self.open_time and self.close_time:
-            t1 = self.open_time.strftime("%H:%M") if isinstance(self.open_time, time) else str(self.open_time)[:5]
-            t2 = self.close_time.strftime("%H:%M") if isinstance(self.close_time, time) else str(self.close_time)[:5]
+            t1 = (
+                self.open_time.strftime("%H:%M")
+                if isinstance(self.open_time, time)
+                else str(self.open_time)[:5]
+            )
+            t2 = (
+                self.close_time.strftime("%H:%M")
+                if isinstance(self.close_time, time)
+                else str(self.close_time)[:5]
+            )
             if t1 >= t2:
                 raise ValueError(f"Opening time ({t1}) must be earlier than closing time ({t2}).")
         return self
@@ -60,6 +69,7 @@ class OperatingHoursItem(BaseModel):
 
 class TenantBase(BaseModel):
     """Base tenant schema."""
+
     name: str = Field(min_length=2, max_length=120)
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     phone_number: Optional[str] = None
@@ -83,11 +93,13 @@ class TenantBase(BaseModel):
 
 class TenantCreate(TenantBase):
     """Schema for tenant creation."""
+
     pass
 
 
 class TenantUpdate(BaseModel):
     """Schema for tenant updates."""
+
     name: Optional[str] = Field(default=None, min_length=2, max_length=120)
     phone_number: Optional[str] = None
     emergency_contact: Optional[str] = None
@@ -99,6 +111,7 @@ class TenantUpdate(BaseModel):
 
 class HospitalProfileUpdate(BaseModel):
     """Update payload for hospital profile and operating hours."""
+
     phone_number: Optional[str] = None
     emergency_contact: Optional[str] = None
     address: Optional[Dict[str, Any]] = None
@@ -120,6 +133,7 @@ class HospitalProfileUpdate(BaseModel):
 
 class TenantRead(TenantBase):
     """Schema for tenant responses."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -132,9 +146,76 @@ class TenantRead(TenantBase):
 
 class OnboardingStatusResponse(BaseModel):
     """Summary status of hospital onboarding progress."""
+
     onboarding_status: str
     hospital_name: str
     hospital_id: uuid.UUID
     profile_complete: bool
     operating_hours_configured: bool
     doctors_count: int
+
+
+class StaticPromptPartItem(BaseModel):
+    """Read-only universal safety/system guardrail part."""
+
+    key: str
+    title: str
+    content: str
+
+
+class PromptPartsConfig(BaseModel):
+    """Tenant-editable prompt sections."""
+
+    persona_and_greeting: str = Field(min_length=10, max_length=2500)
+    spoken_delivery: str = Field(min_length=10, max_length=2500)
+    doctor_list_presentation: str = Field(min_length=10, max_length=2500)
+    patient_registration_and_booking: str = Field(min_length=10, max_length=3000)
+    custom_instructions: str = Field(default="", max_length=2500)
+
+
+class AgentConfigUpdate(BaseModel):
+    """Update payload for tenant AI agent configuration."""
+
+    override_calling_number: Optional[str] = None
+    override_calling_number_enabled: bool = False
+    silent_new_patient_registration: bool = True
+    inactivity_timeout_seconds: int = Field(
+        default=30,
+        ge=10,
+        le=300,
+        description="Seconds of caller silence before auto-terminating an active call.",
+    )
+    prompt_parts: PromptPartsConfig
+
+    @field_validator("override_calling_number")
+    @classmethod
+    def validate_override_number(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "" or (isinstance(v, str) and not v.strip()):
+            return None
+        cleaned = re.sub(r"[\s\-\(\)\.]", "", str(v))
+        if not re.match(r"^\+?[0-9]{10,15}$", cleaned):
+            raise ValueError(
+                "Override calling number must be 10 to 15 digits (optional leading +)."
+            )
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_override_enabled_has_number(self) -> "AgentConfigUpdate":
+        if self.override_calling_number_enabled and not self.override_calling_number:
+            raise ValueError(
+                "Override calling number is required when priority override is enabled."
+            )
+        return self
+
+
+class AgentConfigRead(BaseModel):
+    """Full tenant AI agent configuration including locked static parts and assembled preview."""
+
+    override_calling_number: Optional[str] = None
+    override_calling_number_enabled: bool = False
+    silent_new_patient_registration: bool = True
+    inactivity_timeout_seconds: int = 30
+    prompt_parts: PromptPartsConfig
+    static_parts: List[StaticPromptPartItem]
+    full_assembled_prompt: str
+    hospital_name: str
