@@ -68,8 +68,25 @@ _EMERGENCY_CLAIM_RE = re.compile(
 )
 
 _VALID_SHORT_REPLIES = {
-    "hi", "hello", "hey", "yes", "yeah", "yep", "no", "nope", "ok", "okay", "sure",
-    "thanks", "thank you", "bye", "goodbye", "haan", "ji", "nahi", "namaste",
+    "hi",
+    "hello",
+    "hey",
+    "yes",
+    "yeah",
+    "yep",
+    "no",
+    "nope",
+    "ok",
+    "okay",
+    "sure",
+    "thanks",
+    "thank you",
+    "bye",
+    "goodbye",
+    "haan",
+    "ji",
+    "nahi",
+    "namaste",
 }
 
 
@@ -77,7 +94,11 @@ def _is_acute_emergency_text(text: str) -> bool:
     """Detect acute emergency descriptions while excluding benign routine follow-up wording."""
     if not text:
         return False
-    if _NON_EMERGENCY_CONTEXT_RE.search(text) and "ambulance" not in text.lower() and "cannot breathe" not in text.lower():
+    if (
+        _NON_EMERGENCY_CONTEXT_RE.search(text)
+        and "ambulance" not in text.lower()
+        and "cannot breathe" not in text.lower()
+    ):
         return False
     return bool(_ACUTE_EMERGENCY_RE.search(text))
 
@@ -101,9 +122,9 @@ def detect_query_language(text: str) -> str:
     """Identify script if native Unicode characters are present, else 'auto' for LLM detection."""
     if not text or not text.strip():
         return "auto"
-    if any("\u0A80" <= ch <= "\u0AFF" for ch in text):
+    if any("\u0a80" <= ch <= "\u0aff" for ch in text):
         return "gu"
-    if any("\u0900" <= ch <= "\u097F" for ch in text):
+    if any("\u0900" <= ch <= "\u097f" for ch in text):
         return "hi"
     return "auto"
 
@@ -174,7 +195,9 @@ class ConversationTurnResult:
     session_id: str
     response_text: str
     conversation_status: str  # "in_progress", "completed", "escalated"
-    action_signal: Optional[str] = None  # "booking_confirmed", "transfer_to_human", "emergency_divert", "call_completed"
+    action_signal: Optional[str] = (
+        None  # "booking_confirmed", "transfer_to_human", "emergency_divert", "call_completed"
+    )
     action_payload: Optional[Dict[str, Any]] = None
     current_stage: str = "greeting"
     verified_patient_id: Optional[str] = None
@@ -220,6 +243,7 @@ class ConversationOrchestrator:
             if tools is None:
                 tools = tool_registry.get_definitions()
             if tool_executor is None:
+
                 async def _registry_tool_dispatcher(
                     t_name: str, t_args: Dict[str, Any], t_state: ConversationState
                 ) -> Dict[str, Any]:
@@ -232,6 +256,7 @@ class ConversationOrchestrator:
                         db=db,
                         session_state=t_state,
                     )
+
                 tool_executor = _registry_tool_dispatcher
         return tools or [], tool_executor
 
@@ -257,13 +282,24 @@ class ConversationOrchestrator:
                 if tenant_obj is not None and isinstance(getattr(tenant_obj, "name", None), str):
                     tenant_tz = getattr(tenant_obj, "timezone", None) or "Asia/Kolkata"
                     hours_lines = []
-                    for h in sorted(getattr(tenant_obj, "operating_hours", []) or [], key=lambda x: x.day_of_week):
-                        day_lbl = _DAY_NAMES[h.day_of_week] if 0 <= h.day_of_week < 7 else str(h.day_of_week)
+                    for h in sorted(
+                        getattr(tenant_obj, "operating_hours", []) or [],
+                        key=lambda x: x.day_of_week,
+                    ):
+                        day_lbl = (
+                            _DAY_NAMES[h.day_of_week]
+                            if 0 <= h.day_of_week < 7
+                            else str(h.day_of_week)
+                        )
                         if h.is_closed:
                             hours_lines.append(f"{day_lbl}: Closed")
                         elif h.open_time and h.close_time:
-                            hours_lines.append(f"{day_lbl} {h.open_time.strftime('%H:%M')}-{h.close_time.strftime('%H:%M')}")
-                    hours_summary = "; ".join(hours_lines) if hours_lines else "Monday to Saturday 09:00-18:00"
+                            hours_lines.append(
+                                f"{day_lbl} {h.open_time.strftime('%H:%M')}-{h.close_time.strftime('%H:%M')}"
+                            )
+                    hours_summary = (
+                        "; ".join(hours_lines) if hours_lines else "Monday to Saturday 09:00-18:00"
+                    )
                     raw_agent_cfg = (
                         tenant_obj.settings.get("agent_config")
                         if isinstance(getattr(tenant_obj, "settings", None), dict)
@@ -297,7 +333,12 @@ class ConversationOrchestrator:
     ) -> None:
         """Execute a batch of LLM tool calls cleanly and update ConversationState."""
         for tc in tool_calls:
-            logger.info("[CONV][%s] LLM_TOOL_CALL: %s args=%s", state.session_id, tc.name, tc.arguments)
+            logger.info(
+                "[CONV][%s] STEP 3 TOOL_CALL | fn=%s args=%s",
+                state.session_id,
+                tc.name,
+                tc.arguments,
+            )
             exec_record: Dict[str, Any] = {
                 "tool_name": tc.name,
                 "arguments": tc.arguments,
@@ -327,12 +368,15 @@ class ConversationOrchestrator:
                 turn_tool_executions.append(exec_record)
 
             logger.info(
-                "[CONV][%s] TOOL_RESULT: %s success=%s error_code=%s verified=%s",
+                "[CONV][%s] STEP 3 TOOL_RESULT | fn=%s success=%s error_code=%s stage=%s signal=%s verified=%s summary=%r",
                 state.session_id,
                 tc.name,
                 not is_error,
                 tool_result_data.get("error_code"),
+                tool_result_data.get("stage") or state.current_stage,
+                tool_result_data.get("action_signal") or state.action_signal,
                 state.is_verified(),
+                (tool_result_data.get("message") or "")[:160],
             )
 
             state.record_tool_execution(
@@ -382,19 +426,29 @@ class ConversationOrchestrator:
                 is_error=False,
             )
             if turn_tool_executions is not None:
-                turn_tool_executions.append({
-                    "tool_name": "escalate_to_human",
-                    "arguments": {"reason": reason, "urgency": "emergency"},
-                    "result": {"success": True, "action_signal": "emergency_divert", "stage": "escalated"},
-                    "success": True,
-                })
+                turn_tool_executions.append(
+                    {
+                        "tool_name": "escalate_to_human",
+                        "arguments": {"reason": reason, "urgency": "emergency"},
+                        "result": {
+                            "success": True,
+                            "action_signal": "emergency_divert",
+                            "stage": "escalated",
+                        },
+                        "success": True,
+                    }
+                )
             if not llm_claimed_emergency:
                 return (
                     "This sounds like an urgent medical emergency. Please call emergency ambulance services "
                     "or go to the nearest emergency department immediately while I transfer you to our emergency desk."
                 )
 
-        if state.clarification_count >= 3 and state.action_signal not in ("emergency_divert", "transfer_to_human", "call_completed"):
+        if state.clarification_count >= 3 and state.action_signal not in (
+            "emergency_divert",
+            "transfer_to_human",
+            "call_completed",
+        ):
             state.action_signal = "transfer_to_human"
             state.current_stage = "escalated"
             state.record_tool_execution(
@@ -404,12 +458,21 @@ class ConversationOrchestrator:
                 is_error=False,
             )
             if turn_tool_executions is not None:
-                turn_tool_executions.append({
-                    "tool_name": "escalate_to_human",
-                    "arguments": {"reason": "Repeated unclear caller inputs", "urgency": "normal"},
-                    "result": {"success": True, "action_signal": "transfer_to_human", "stage": "escalated"},
-                    "success": True,
-                })
+                turn_tool_executions.append(
+                    {
+                        "tool_name": "escalate_to_human",
+                        "arguments": {
+                            "reason": "Repeated unclear caller inputs",
+                            "urgency": "normal",
+                        },
+                        "result": {
+                            "success": True,
+                            "action_signal": "transfer_to_human",
+                            "stage": "escalated",
+                        },
+                        "success": True,
+                    }
+                )
 
         return spoken_text
 
@@ -492,15 +555,25 @@ class ConversationOrchestrator:
 
         # 3. Append user message to conversation history
         state.add_message("user", clean_input)
-        logger.info("[CONV][%s] USER_INPUT (tenant=%s): %r", state.session_id, state.tenant_id, clean_input)
+        logger.info(
+            "[CONV][%s] STEP 1 USER_INPUT | tenant=%s direction=%s stage=%s verified=%s text=%r",
+            state.session_id,
+            state.tenant_id,
+            state.call_direction,
+            state.current_stage,
+            state.is_verified(),
+            clean_input,
+        )
 
         llm = self._get_llm()
         turn_tool_executions: List[Dict[str, Any]] = []
         final_assistant_text = ""
 
         # 4. Multi-step reasoning loop (model -> tool execution -> model -> answer)
-        effective_system_prompt = await self._build_effective_system_prompt(db, state.tenant_id or tenant_id, state)
-        for _iteration in range(self.max_tool_iterations):
+        effective_system_prompt = await self._build_effective_system_prompt(
+            db, state.tenant_id or tenant_id, state
+        )
+        for iter_idx in range(self.max_tool_iterations):
             context_messages = state.get_context_messages(effective_system_prompt)
 
             try:
@@ -519,6 +592,12 @@ class ConversationOrchestrator:
 
             # Scenario A: Model requested tool calls
             if llm_response.has_tool_calls:
+                logger.info(
+                    "[CONV][%s] STEP 2.%d LLM_DECISION | action=TOOL_CALLS tools=%s",
+                    state.session_id,
+                    iter_idx + 1,
+                    [tc.name for tc in llm_response.tool_calls],
+                )
                 state.add_message(
                     "assistant",
                     llm_response.content,
@@ -530,18 +609,23 @@ class ConversationOrchestrator:
                     tool_executor,
                     turn_tool_executions=turn_tool_executions,
                 )
-                effective_system_prompt = await self._build_effective_system_prompt(db, state.tenant_id or tenant_id, state)
+                effective_system_prompt = await self._build_effective_system_prompt(
+                    db, state.tenant_id or tenant_id, state
+                )
                 continue
 
             # Scenario B: Model formulated final conversational response
+            logger.info(
+                "[CONV][%s] STEP 2.%d LLM_DECISION | action=FINAL_RESPONSE",
+                state.session_id,
+                iter_idx + 1,
+            )
             final_assistant_text = llm_response.content
             break
 
         # Fallback if loop exceeded max iterations without a final text response
         if not final_assistant_text:
-            final_assistant_text = (
-                "I have gathered the latest information. How else may I assist you with your appointment?"
-            )
+            final_assistant_text = "I have gathered the latest information. How else may I assist you with your appointment?"
 
         # 5. Sanitize text for clear spoken delivery and enforce deterministic safety guards
         spoken_text = sanitize_text_for_tts(final_assistant_text)
@@ -555,11 +639,12 @@ class ConversationOrchestrator:
         # 6. Append final assistant response to persistent state
         state.add_message("assistant", spoken_text)
         logger.info(
-            "[CONV][%s] ASSISTANT_OUTPUT (verified=%s, stage=%s, signal=%s): %r",
+            "[CONV][%s] STEP 5 ASSISTANT_OUTPUT | stage=%s signal=%s verified=%s clarification_count=%d text=%r",
             state.session_id,
-            state.is_verified(),
             state.current_stage,
             state.action_signal,
+            state.is_verified(),
+            state.clarification_count,
             spoken_text,
         )
 
@@ -630,7 +715,11 @@ class ConversationOrchestrator:
             state.add_message("assistant", lock_response)
             await self._session_store.save_session_async(state)
             yield {"type": "sentence", "text": lock_response}
-            yield {"type": "complete", "response_text": lock_response, "action_signal": "transfer_to_human"}
+            yield {
+                "type": "complete",
+                "response_text": lock_response,
+                "action_signal": "transfer_to_human",
+            }
             return
 
         if _is_unclear_utterance(clean_input):
@@ -640,7 +729,9 @@ class ConversationOrchestrator:
 
         state.add_message("user", clean_input)
         llm = self._get_llm()
-        effective_system_prompt = await self._build_effective_system_prompt(db, state.tenant_id or tenant_id, state)
+        effective_system_prompt = await self._build_effective_system_prompt(
+            db, state.tenant_id or tenant_id, state
+        )
 
         final_assistant_text = ""
         executed_tools_in_turn = False
@@ -681,7 +772,9 @@ class ConversationOrchestrator:
                         break
                     # If stream returned empty text, fall through to complete()
                     if not streamed_any_sentence:
-                        logger.warning("LLM stream returned empty text; falling back to complete().")
+                        logger.warning(
+                            "LLM stream returned empty text; falling back to complete()."
+                        )
                 except Exception as stream_exc:
                     logger.warning("Streaming fallback to complete() due to: %s", stream_exc)
                     if streamed_any_sentence and full_chunks:
@@ -706,9 +799,13 @@ class ConversationOrchestrator:
 
             if llm_response.has_tool_calls:
                 executed_tools_in_turn = True
-                state.add_message("assistant", llm_response.content, tool_calls=llm_response.tool_calls)
+                state.add_message(
+                    "assistant", llm_response.content, tool_calls=llm_response.tool_calls
+                )
                 await self._execute_tool_batch(llm_response.tool_calls, state, tool_executor)
-                effective_system_prompt = await self._build_effective_system_prompt(db, state.tenant_id or tenant_id, state)
+                effective_system_prompt = await self._build_effective_system_prompt(
+                    db, state.tenant_id or tenant_id, state
+                )
                 continue
 
             # Model responded directly without needing tools
@@ -719,13 +816,17 @@ class ConversationOrchestrator:
                 state,
             )
             if final_assistant_text:
-                sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", final_assistant_text) if s.strip()]
+                sentences = [
+                    s.strip() for s in re.split(r"(?<=[.!?])\s+", final_assistant_text) if s.strip()
+                ]
                 for s in sentences:
                     yield {"type": "sentence", "text": s}
             break
 
         if not final_assistant_text:
-            final_assistant_text = "I have gathered the latest information. How else may I assist you?"
+            final_assistant_text = (
+                "I have gathered the latest information. How else may I assist you?"
+            )
             yield {"type": "sentence", "text": final_assistant_text}
 
         final_assistant_text = self._apply_safety_and_clarification_guards(

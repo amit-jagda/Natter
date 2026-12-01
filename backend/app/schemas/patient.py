@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 class PatientBase(BaseModel):
     """Base schema for patient details."""
+
     name: str = Field(..., min_length=1, max_length=120, description="Patient full name")
     phone: str = Field(
         ...,
@@ -21,10 +22,19 @@ class PatientBase(BaseModel):
         max_length=15,
         description="Patient mobile number (10-15 digits only, required)",
     )
-    date: str = Field(..., min_length=4, max_length=32, description="Appointment or registration date (YYYY-MM-DD)")
+    date: str = Field(
+        ...,
+        min_length=4,
+        max_length=32,
+        description="Appointment or registration date (YYYY-MM-DD)",
+    )
     email: Optional[EmailStr] = Field(default=None, description="Patient email address (optional)")
-    gender: Optional[str] = Field(default=None, max_length=32, description="Gender (e.g. Male, Female, Other)")
-    notes: Optional[str] = Field(default=None, max_length=500, description="Clinical or general notes")
+    gender: Optional[str] = Field(
+        default=None, max_length=32, description="Gender (e.g. Male, Female, Other)"
+    )
+    notes: Optional[str] = Field(
+        default=None, max_length=500, description="Clinical or general notes"
+    )
 
     @field_validator("phone", mode="before")
     @classmethod
@@ -36,9 +46,13 @@ class PatientBase(BaseModel):
             raise ValueError("Mobile number is required.")
         # Ensure only digits are present (no alphabets or special characters)
         if not re.match(r"^\d+$", val_str):
-            raise ValueError("Mobile number must contain digits only, no alphabets or special characters allowed.")
+            raise ValueError(
+                "Mobile number must contain digits only, no alphabets or special characters allowed."
+            )
         if len(val_str) < 10 or len(val_str) > 15:
-            raise ValueError(f"Mobile number must be between 10 and 15 digits (got {len(val_str)}).")
+            raise ValueError(
+                f"Mobile number must be between 10 and 15 digits (got {len(val_str)})."
+            )
         return val_str
 
     @field_validator("email", mode="before")
@@ -52,11 +66,13 @@ class PatientBase(BaseModel):
 
 class PatientCreate(PatientBase):
     """Schema for creating a patient record via form."""
+
     pass
 
 
 class PatientPatch(BaseModel):
     """Schema for partial update (PATCH) of patient records."""
+
     name: Optional[str] = Field(default=None, min_length=1, max_length=120)
     phone: Optional[str] = None
     email: Optional[EmailStr] = None
@@ -73,9 +89,13 @@ class PatientPatch(BaseModel):
         if not val_str:
             return None
         if not re.match(r"^\d+$", val_str):
-            raise ValueError("Mobile number must contain digits only, no alphabets or special characters allowed.")
+            raise ValueError(
+                "Mobile number must contain digits only, no alphabets or special characters allowed."
+            )
         if len(val_str) < 10 or len(val_str) > 15:
-            raise ValueError(f"Mobile number must be between 10 and 15 digits (got {len(val_str)}).")
+            raise ValueError(
+                f"Mobile number must be between 10 and 15 digits (got {len(val_str)})."
+            )
         return val_str
 
     @field_validator("email", mode="before")
@@ -87,24 +107,33 @@ class PatientPatch(BaseModel):
         return val_str if val_str else None
 
 
-class PatientRead(PatientBase):
-    """Schema for returning patient data."""
+class PatientRead(BaseModel):
+    """Schema for returning patient data (tolerates legacy stored phone/email values)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     tenant_id: uuid.UUID
+    name: str
+    phone: str
+    date: str
+    email: Optional[str] = None
+    gender: Optional[str] = None
+    notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
 
 class PatientListResponse(BaseModel):
     """Schema for paginated/filtered patient list."""
+
     patients: List[PatientRead]
     total: int
 
 
 class PatientImportResponse(BaseModel):
     """Schema for returning Excel/CSV bulk import results."""
+
     imported: int
     failed: int
     errors: List[str]

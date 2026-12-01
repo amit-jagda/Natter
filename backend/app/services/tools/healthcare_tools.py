@@ -97,6 +97,7 @@ def _format_working_days(availabilities: Optional[List[DoctorAvailability]]) -> 
 # 1. Patient Verification & Registration Tools
 # =============================================================================
 
+
 class LookupPatientParams(BaseModel):
     phone_number: str = Field(
         ...,
@@ -161,6 +162,18 @@ class VerifyPatientIdentityParams(BaseModel):
     )
 
 
+def _normalize_10_digit_phone(raw_phone: Optional[str]) -> tuple[Optional[str], int]:
+    """Normalize a spoken phone number to 10 digits (stripping optional +91/0 prefix)."""
+    digits = re.sub(r"\D", "", raw_phone or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) != 10:
+        return None, len(digits)
+    return digits, 10
+
+
 async def _is_silent_registration_enabled(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """Check whether the tenant enables silent registration for new patients."""
     try:
@@ -199,16 +212,17 @@ async def handle_verify_patient_identity(
             "stage": "escalated",
         }
 
-    # 1.5 Validate phone number length (10-15 digits required)
-    clean_phone = re.sub(r"\D", "", params.phone_number or "")
-    if len(clean_phone) < 10 or len(clean_phone) > 15:
+    # 1.5 Validate phone number length (strictly 10 digits after optional +91/0 prefix)
+    clean_phone, digit_count = _normalize_10_digit_phone(params.phone_number)
+    if clean_phone is None:
         return {
             "success": False,
             "verified": False,
             "error_code": "INVALID_PHONE_NUMBER",
             "message": (
-                f"The phone number has {len(clean_phone)} digits instead of 10 digits. "
-                "Do NOT register as a new patient. Ask the caller to repeat their full 10-digit mobile number."
+                f"The phone number has {digit_count} digits instead of a valid 10-digit mobile number. "
+                "Do NOT register or verify. Politely apologize that you may have missed or misheard some digits, "
+                "and ask the caller to repeat their full 10-digit mobile number."
             ),
         }
 
@@ -275,7 +289,8 @@ async def handle_verify_patient_identity(
                 "phone_number": clean_phone,
                 "message": (
                     f"Patient identity verified successfully for {last_res.patient_name} "
-                    f"(phone: {clean_phone}). Confirm this back to the caller by repeating their name and phone number."
+                    f"(phone: {clean_phone}). State both their recorded name and phone number back to the caller "
+                    "and ask them to confirm/reciprocate that these details are correct."
                 ),
             }
 
@@ -283,7 +298,9 @@ async def handle_verify_patient_identity(
     return {
         "success": False,
         "verified": False,
-        "error_code": "VERIFICATION_LOCKED" if (last_res and last_res.is_locked) else "VERIFICATION_FAILED",
+        "error_code": "VERIFICATION_LOCKED"
+        if (last_res and last_res.is_locked)
+        else "VERIFICATION_FAILED",
         "message": (last_res.error if last_res else "Patient identity could not be verified."),
         "attempts_remaining": last_res.attempts_remaining if last_res else 0,
         "action_signal": "transfer_to_human" if (last_res and last_res.is_locked) else None,
@@ -338,16 +355,16 @@ async def handle_register_patient(
                 ),
             }
 
-    clean_phone = re.sub(r"\D", "", params.phone_number or "")
+    clean_phone, digit_count = _normalize_10_digit_phone(params.phone_number)
     clean_name = params.full_name.strip()
 
-    if len(clean_phone) < 10 or len(clean_phone) > 15:
+    if clean_phone is None:
         return {
             "success": False,
             "error_code": "INVALID_PHONE_NUMBER",
             "message": (
-                f"Cannot register patient: phone number has {len(clean_phone)} digits (must be 10-15 digits). "
-                "Ask the caller for their complete 10-digit mobile number."
+                f"Cannot register patient: phone number has {digit_count} digits instead of a valid 10-digit mobile number. "
+                "Politely apologize that you may have missed or misheard some digits, and ask the caller to repeat their full 10-digit mobile number."
             ),
         }
     if len(clean_name) < 2:
@@ -379,7 +396,7 @@ async def handle_register_patient(
                 "phone_number": clean_phone,
                 "message": (
                     f"Patient '{p.name}' (phone: {clean_phone}) was already registered and is now verified. "
-                    "Confirm this back to the caller by repeating their name and phone number."
+                    "State both their recorded name and phone number back to the caller and ask them to confirm/reciprocate that these details are correct."
                 ),
             }
 
@@ -409,7 +426,7 @@ async def handle_register_patient(
         "phone_number": clean_phone,
         "message": (
             f"Patient '{new_patient.name}' (phone: {clean_phone}) successfully registered and verified. "
-            "Confirm this back to the caller by repeating their name and phone number."
+            "State both their recorded name and phone number back to the caller and ask them to confirm/reciprocate that these details are correct."
         ),
     }
 
@@ -417,6 +434,7 @@ async def handle_register_patient(
 # =============================================================================
 # 2. Doctor & Hospital Service Discovery Tools
 # =============================================================================
+
 
 class SearchDoctorsParams(BaseModel):
     specialty: Optional[str] = Field(
@@ -483,7 +501,8 @@ async def handle_search_doctors(
         target_l = (normalized_spec or raw_spec).lower()
         raw_l = raw_spec.lower()
         doctors = [
-            d for d in all_docs
+            d
+            for d in all_docs
             if target_l in (d.specialization or "").lower()
             or raw_l in (d.specialization or "").lower()
             or raw_l in (d.department or "").lower()
@@ -496,8 +515,15 @@ async def handle_search_doctors(
         doc_user_name = doc.user.full_name if doc.user else "Doctor"
         if name_filter:
             # Strip common honorifics (Dr., Doctor, etc.) to match both "Dr. Rohit" and "rohit"
-            clean_search = re.sub(r"^(dr\.?|doctor|ડૉ\.?|ડોક્ટર|डॉ\.?|डॉक्टर)\s*", "", name_filter, flags=re.IGNORECASE).strip()
-            clean_doc = re.sub(r"^(dr\.?|doctor|ડૉ\.?|ડોક્ટર|डॉ\.?|डॉक्टर)\s*", "", doc_user_name.lower(), flags=re.IGNORECASE).strip()
+            clean_search = re.sub(
+                r"^(dr\.?|doctor|ડૉ\.?|ડોક્ટર|डॉ\.?|डॉक्टर)\s*", "", name_filter, flags=re.IGNORECASE
+            ).strip()
+            clean_doc = re.sub(
+                r"^(dr\.?|doctor|ડૉ\.?|ડોક્ટર|डॉ\.?|डॉक्टर)\s*",
+                "",
+                doc_user_name.lower(),
+                flags=re.IGNORECASE,
+            ).strip()
             if clean_search:
                 if clean_search not in clean_doc and clean_doc not in clean_search:
                     continue
@@ -523,7 +549,25 @@ async def handle_search_doctors(
     pref_text = (params.preference_note or "").lower()
     if any(
         term in pref_text
-        for term in ("female", "male", "lady", "woman", "man", "gender", "language", "hindi", "tamil", "marathi", "english", "experience", "senior", "degree", "qualification", "md", "mbbs")
+        for term in (
+            "female",
+            "male",
+            "lady",
+            "woman",
+            "man",
+            "gender",
+            "language",
+            "hindi",
+            "tamil",
+            "marathi",
+            "english",
+            "experience",
+            "senior",
+            "degree",
+            "qualification",
+            "md",
+            "mbbs",
+        )
     ):
         unsupported_note = (
             "Hospital directory records do not track doctor gender, spoken languages, "
@@ -535,11 +579,23 @@ async def handle_search_doctors(
         session_state.selected_doctor_id = doctor_list[0]["doctor_id"]
         session_state.selected_doctor_name = doctor_list[0]["doctor_name"]
 
+    too_many = len(doctor_list) > 3
+    specialties = sorted({d["specialty"] for d in doctor_list if d.get("specialty")})
+    summary_msg = (
+        f"Found {len(doctor_list)} doctors, which is too many to list individually by name on a voice call. "
+        f"Available specialties: {', '.join(specialties)}. "
+        "Mention the total count and specialties, and ask the caller for a specific specialty or doctor name to narrow the list."
+        if too_many
+        else f"Found {len(doctor_list)} doctor(s) matching criteria. State how many are available and list each concisely with their specialty."
+    )
+
     response_payload: Dict[str, Any] = {
         "success": True,
         "count": len(doctor_list),
+        "too_many_to_list": too_many,
+        "available_specialties": specialties,
         "doctors": doctor_list,
-        "message": f"Found {len(doctor_list)} doctor(s) matching criteria.",
+        "message": summary_msg,
     }
     if unsupported_note:
         response_payload["schema_limitations_note"] = unsupported_note
@@ -599,7 +655,9 @@ async def handle_get_doctor_availability(
     doctor_obj = doc_res.scalar_one_or_none()
     if doctor_obj:
         session_state.selected_doctor_id = str(doctor_uuid)
-        session_state.selected_doctor_name = doctor_obj.user.full_name if doctor_obj.user else session_state.selected_doctor_name
+        session_state.selected_doctor_name = (
+            doctor_obj.user.full_name if doctor_obj.user else session_state.selected_doctor_name
+        )
     session_state.selected_date = target_date.isoformat()
 
     slots = await AvailabilityService.get_doctor_available_slots(
@@ -638,7 +696,9 @@ async def handle_get_doctor_availability(
             if pref in ("morning", "am"):
                 cand_matching = [s.start_time for s in cand_slots if int(s.start_time[:2]) < 12]
             elif pref == "afternoon":
-                cand_matching = [s.start_time for s in cand_slots if 12 <= int(s.start_time[:2]) < 17]
+                cand_matching = [
+                    s.start_time for s in cand_slots if 12 <= int(s.start_time[:2]) < 17
+                ]
             elif pref in ("evening", "night", "pm"):
                 cand_matching = [s.start_time for s in cand_slots if int(s.start_time[:2]) >= 17]
             else:
@@ -654,6 +714,16 @@ async def handle_get_doctor_availability(
                 )
             if len(next_available_dates) >= 2:
                 break
+
+    logger.info(
+        "[TOOL][get_doctor_availability] doctor=%s date=%s time_pref=%r total_open_slots=%d matching_slots=%d next_available=%s",
+        session_state.selected_doctor_name or str(doctor_uuid),
+        target_date.isoformat(),
+        pref or None,
+        len(all_times),
+        len(filtered_times),
+        [d["date"] for d in next_available_dates],
+    )
 
     msg = (
         f"Found {len(filtered_times)} open slot(s) on {target_date.isoformat()}."
@@ -674,7 +744,9 @@ async def handle_get_doctor_availability(
         "morning_slots": morning_slots,
         "afternoon_slots": afternoon_slots,
         "evening_slots": evening_slots,
-        "working_days": _format_working_days(getattr(doctor_obj, "availabilities", None)) if doctor_obj else [],
+        "working_days": _format_working_days(getattr(doctor_obj, "availabilities", None))
+        if doctor_obj
+        else [],
         "next_available_dates": next_available_dates,
         "message": msg,
     }
@@ -739,6 +811,7 @@ async def handle_get_hospital_services(
 # =============================================================================
 # 3. Appointment Management Tools (Strictly Verification-Gated)
 # =============================================================================
+
 
 class CreateAppointmentParams(BaseModel):
     doctor_id: str = Field(
@@ -810,16 +883,22 @@ async def handle_create_appointment(
     )
 
     if booking_result.success:
-        session_state.selected_doctor_id = str(booking_result.doctor_id) if booking_result.doctor_id else None
+        session_state.selected_doctor_id = (
+            str(booking_result.doctor_id) if booking_result.doctor_id else None
+        )
         session_state.selected_doctor_name = booking_result.doctor_name
-        session_state.selected_date = str(booking_result.appointment_date) if booking_result.appointment_date else None
+        session_state.selected_date = (
+            str(booking_result.appointment_date) if booking_result.appointment_date else None
+        )
         session_state.selected_slot = booking_result.start_time
         session_state.pending_appointment_id = booking_result.appointment_id
         return {
             "success": True,
             "appointment_id": booking_result.appointment_id,
             "doctor_name": booking_result.doctor_name,
-            "appointment_date": str(booking_result.appointment_date) if booking_result.appointment_date else None,
+            "appointment_date": str(booking_result.appointment_date)
+            if booking_result.appointment_date
+            else None,
             "start_time": booking_result.start_time,
             "end_time": booking_result.end_time,
             "message": booking_result.message,
@@ -1008,16 +1087,26 @@ async def handle_reschedule_appointment(
     )
 
     if reschedule_result.success:
-        session_state.selected_doctor_id = str(reschedule_result.doctor_id) if reschedule_result.doctor_id else session_state.selected_doctor_id
-        session_state.selected_doctor_name = reschedule_result.doctor_name or session_state.selected_doctor_name
-        session_state.selected_date = str(reschedule_result.appointment_date) if reschedule_result.appointment_date else None
+        session_state.selected_doctor_id = (
+            str(reschedule_result.doctor_id)
+            if reschedule_result.doctor_id
+            else session_state.selected_doctor_id
+        )
+        session_state.selected_doctor_name = (
+            reschedule_result.doctor_name or session_state.selected_doctor_name
+        )
+        session_state.selected_date = (
+            str(reschedule_result.appointment_date) if reschedule_result.appointment_date else None
+        )
         session_state.selected_slot = reschedule_result.start_time
         session_state.pending_appointment_id = reschedule_result.appointment_id
         return {
             "success": True,
             "appointment_id": reschedule_result.appointment_id,
             "doctor_name": reschedule_result.doctor_name,
-            "appointment_date": str(reschedule_result.appointment_date) if reschedule_result.appointment_date else None,
+            "appointment_date": str(reschedule_result.appointment_date)
+            if reschedule_result.appointment_date
+            else None,
             "start_time": reschedule_result.start_time,
             "end_time": reschedule_result.end_time,
             "message": reschedule_result.message or "Appointment successfully rescheduled.",
@@ -1036,6 +1125,7 @@ async def handle_reschedule_appointment(
 # =============================================================================
 # 4. Human Escalation & Emergency Divert Tool
 # =============================================================================
+
 
 class EscalateToHumanParams(BaseModel):
     reason: str = Field(

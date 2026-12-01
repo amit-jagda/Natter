@@ -55,8 +55,27 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
         )
         return {
             "seeded": False,
-            "message": "Database already populated.",
+            "already_seeded": True,
+            "message": f"The database is already seeded correctly ('{existing_tenant.name}' already exists).",
             "tenant_id": str(existing_tenant.id),
+            "hospital_name": existing_tenant.name,
+        }
+
+    # Ensure idempotency even when force=True if the demo tenant slug already exists
+    existing_apollo_res = await db.execute(select(Tenant).where(Tenant.slug == "apollo-metro"))
+    existing_apollo = existing_apollo_res.scalar_one_or_none()
+    if existing_apollo:
+        logger.info(
+            "Seed tenant '%s' (%s) already exists. Skipping duplicate seeding.",
+            existing_apollo.name,
+            existing_apollo.id,
+        )
+        return {
+            "seeded": False,
+            "already_seeded": True,
+            "message": f"The database is already seeded correctly ('{existing_apollo.name}' already exists).",
+            "tenant_id": str(existing_apollo.id),
+            "hospital_name": existing_apollo.name,
         }
 
     logger.info("Starting healthcare database seeding...")
@@ -83,7 +102,7 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
 
     # 3. Weekly Hospital Operating Hours (Mon-Sat: 08:00-20:00, Sun: 09:00-14:00)
     for day in range(7):
-        is_sunday = (day == 6)
+        is_sunday = day == 6
         operating_hour = HospitalOperatingHours(
             id=uuid.uuid4(),
             tenant_id=tenant_id,
@@ -120,8 +139,8 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
                 {"day": 0, "start": time(9, 0), "end": time(13, 0)},  # Mon
                 {"day": 2, "start": time(9, 0), "end": time(13, 0)},  # Wed
                 {"day": 4, "start": time(9, 0), "end": time(13, 0)},  # Fri
-                {"day": 0, "start": time(14, 0), "end": time(17, 0)}, # Mon PM
-                {"day": 2, "start": time(14, 0), "end": time(17, 0)}, # Wed PM
+                {"day": 0, "start": time(14, 0), "end": time(17, 0)},  # Mon PM
+                {"day": 2, "start": time(14, 0), "end": time(17, 0)},  # Wed PM
             ],
         },
         {
@@ -132,12 +151,12 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
             "fee": 500.0,
             "duration": 30,
             "shifts": [
-                {"day": 0, "start": time(10, 0), "end": time(14, 0)}, # Mon
-                {"day": 1, "start": time(10, 0), "end": time(14, 0)}, # Tue
-                {"day": 2, "start": time(10, 0), "end": time(14, 0)}, # Wed
-                {"day": 3, "start": time(10, 0), "end": time(14, 0)}, # Thu
-                {"day": 4, "start": time(10, 0), "end": time(14, 0)}, # Fri
-                {"day": 5, "start": time(10, 0), "end": time(14, 0)}, # Sat
+                {"day": 0, "start": time(10, 0), "end": time(14, 0)},  # Mon
+                {"day": 1, "start": time(10, 0), "end": time(14, 0)},  # Tue
+                {"day": 2, "start": time(10, 0), "end": time(14, 0)},  # Wed
+                {"day": 3, "start": time(10, 0), "end": time(14, 0)},  # Thu
+                {"day": 4, "start": time(10, 0), "end": time(14, 0)},  # Fri
+                {"day": 5, "start": time(10, 0), "end": time(14, 0)},  # Sat
             ],
         },
         {
@@ -148,9 +167,9 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
             "fee": 600.0,
             "duration": 30,
             "shifts": [
-                {"day": 1, "start": time(11, 0), "end": time(16, 0)}, # Tue
-                {"day": 3, "start": time(11, 0), "end": time(16, 0)}, # Thu
-                {"day": 5, "start": time(11, 0), "end": time(16, 0)}, # Sat
+                {"day": 1, "start": time(11, 0), "end": time(16, 0)},  # Tue
+                {"day": 3, "start": time(11, 0), "end": time(16, 0)},  # Thu
+                {"day": 5, "start": time(11, 0), "end": time(16, 0)},  # Sat
             ],
         },
         {
@@ -161,10 +180,10 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
             "fee": 750.0,
             "duration": 30,
             "shifts": [
-                {"day": 0, "start": time(9, 30), "end": time(13, 30)}, # Mon
-                {"day": 1, "start": time(9, 30), "end": time(13, 30)}, # Tue
-                {"day": 3, "start": time(9, 30), "end": time(13, 30)}, # Thu
-                {"day": 4, "start": time(9, 30), "end": time(13, 30)}, # Fri
+                {"day": 0, "start": time(9, 30), "end": time(13, 30)},  # Mon
+                {"day": 1, "start": time(9, 30), "end": time(13, 30)},  # Tue
+                {"day": 3, "start": time(9, 30), "end": time(13, 30)},  # Thu
+                {"day": 4, "start": time(9, 30), "end": time(13, 30)},  # Fri
             ],
         },
         {
@@ -175,9 +194,9 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
             "fee": 700.0,
             "duration": 30,
             "shifts": [
-                {"day": 2, "start": time(14, 0), "end": time(18, 0)}, # Wed
-                {"day": 4, "start": time(14, 0), "end": time(18, 0)}, # Fri
-                {"day": 5, "start": time(14, 0), "end": time(18, 0)}, # Sat
+                {"day": 2, "start": time(14, 0), "end": time(18, 0)},  # Wed
+                {"day": 4, "start": time(14, 0), "end": time(18, 0)},  # Fri
+                {"day": 5, "start": time(14, 0), "end": time(18, 0)},  # Sat
             ],
         },
     ]
@@ -290,9 +309,15 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
     sample_patient = created_patients[0]
 
     tenant_tz = get_tenant_tz(tenant.timezone)
-    start_dt = datetime.combine(sample_apt_date, time(10, 0), tzinfo=tenant_tz).astimezone(timezone.utc)
-    end_dt = datetime.combine(sample_apt_date, time(10, 30), tzinfo=tenant_tz).astimezone(timezone.utc)
-    range_str = f"[{start_dt.strftime('%Y-%m-%d %H:%M:%S%z')}, {end_dt.strftime('%Y-%m-%d %H:%M:%S%z')})"
+    start_dt = datetime.combine(sample_apt_date, time(10, 0), tzinfo=tenant_tz).astimezone(
+        timezone.utc
+    )
+    end_dt = datetime.combine(sample_apt_date, time(10, 30), tzinfo=tenant_tz).astimezone(
+        timezone.utc
+    )
+    range_str = (
+        f"[{start_dt.strftime('%Y-%m-%d %H:%M:%S%z')}, {end_dt.strftime('%Y-%m-%d %H:%M:%S%z')})"
+    )
 
     sample_apt = Appointment(
         id=uuid.uuid4(),
@@ -325,8 +350,7 @@ async def seed_data(db: AsyncSession, force: bool = False) -> Dict[str, Any]:
             "password": "Password@123",
         },
         "sample_patients": [
-            {"name": p.name, "phone": p.phone, "notes": p.notes}
-            for p in created_patients
+            {"name": p.name, "phone": p.phone, "notes": p.notes} for p in created_patients
         ],
     }
 
@@ -337,7 +361,7 @@ async def main():
         print("Error: AsyncSessionLocal is None. Check PostgreSQL connection.")
         return
     async with AsyncSessionLocal() as db:
-        result = await seed_data(db, force=True)
+        result = await seed_data(db, force=False)
         print("\n" + "=" * 60)
         print("SEEDING SUMMARY")
         print("=" * 60)

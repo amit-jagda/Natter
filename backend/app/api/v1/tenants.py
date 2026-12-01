@@ -139,7 +139,9 @@ async def update_current_tenant_hours(
         )
         record = existing.scalar_one_or_none()
         open_t = parse_time_str(item.open_time) if (item.open_time and not item.is_closed) else None
-        close_t = parse_time_str(item.close_time) if (item.close_time and not item.is_closed) else None
+        close_t = (
+            parse_time_str(item.close_time) if (item.close_time and not item.is_closed) else None
+        )
 
         if record:
             record.open_time = open_t
@@ -182,10 +184,14 @@ async def _build_agent_config_response(tenant: Tenant, db: AsyncSession) -> Agen
         if h.is_closed:
             hours_lines.append(f"{day_lbl}: Closed")
         elif h.open_time and h.close_time:
-            hours_lines.append(f"{day_lbl} {h.open_time.strftime('%H:%M')}-{h.close_time.strftime('%H:%M')}")
+            hours_lines.append(
+                f"{day_lbl} {h.open_time.strftime('%H:%M')}-{h.close_time.strftime('%H:%M')}"
+            )
     hours_summary = "; ".join(hours_lines) if hours_lines else "Monday to Saturday 09:00-18:00"
 
-    raw_cfg = (tenant.settings or {}).get("agent_config") if isinstance(tenant.settings, dict) else None
+    raw_cfg = (
+        (tenant.settings or {}).get("agent_config") if isinstance(tenant.settings, dict) else None
+    )
     cfg = normalize_agent_config(raw_cfg)
     preview = build_prompt_preview(
         hospital_name=tenant.name,
@@ -198,6 +204,7 @@ async def _build_agent_config_response(tenant: Tenant, db: AsyncSession) -> Agen
         override_calling_number=cfg["override_calling_number"],
         override_calling_number_enabled=cfg["override_calling_number_enabled"],
         silent_new_patient_registration=cfg["silent_new_patient_registration"],
+        inactivity_timeout_seconds=cfg["inactivity_timeout_seconds"],
         prompt_parts=PromptPartsConfig(**preview["configurable_parts"]),
         static_parts=[StaticPromptPartItem(**p) for p in preview["static_parts"]],
         full_assembled_prompt=preview["full_assembled_prompt"],

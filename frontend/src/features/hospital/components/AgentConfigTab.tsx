@@ -17,6 +17,7 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
+  Timer,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 
@@ -38,6 +39,7 @@ interface AgentConfigResponse {
   override_calling_number: string | null;
   override_calling_number_enabled: boolean;
   silent_new_patient_registration: boolean;
+  inactivity_timeout_seconds: number;
   prompt_parts: PromptPartsConfig;
   static_parts: StaticPromptPart[];
   full_assembled_prompt: string;
@@ -97,6 +99,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({ isOperator = fal
   const [overrideNumber, setOverrideNumber] = useState<string>("");
   const [overrideEnabled, setOverrideEnabled] = useState<boolean>(false);
   const [silentRegistration, setSilentRegistration] = useState<boolean>(true);
+  const [inactivityTimeoutSec, setInactivityTimeoutSec] = useState<number>(30);
   const [promptParts, setPromptParts] = useState<PromptPartsConfig>({
     persona_and_greeting: "",
     spoken_delivery: "",
@@ -117,6 +120,9 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({ isOperator = fal
     setOverrideNumber(data.override_calling_number || "");
     setOverrideEnabled(Boolean(data.override_calling_number_enabled));
     setSilentRegistration(Boolean(data.silent_new_patient_registration));
+    setInactivityTimeoutSec(
+      typeof data.inactivity_timeout_seconds === "number" ? data.inactivity_timeout_seconds : 30
+    );
     setPromptParts(data.prompt_parts);
     setIsNumberUnlocked(false);
   }, []);
@@ -145,6 +151,9 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({ isOperator = fal
     }
     if (cleanedNumber && !/^\+?[0-9]{10,15}$/.test(cleanedNumber)) {
       return "Override calling number must contain 10 to 15 digits (optional leading +).";
+    }
+    if (!Number.isFinite(inactivityTimeoutSec) || inactivityTimeoutSec < 10 || inactivityTimeoutSec > 300) {
+      return "Inactivity auto-hangup timeout must be between 10 and 300 seconds.";
     }
     for (const meta of PROMPT_PART_META) {
       if (meta.key !== "custom_instructions" && promptParts[meta.key].trim().length < 10) {
@@ -175,6 +184,7 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({ isOperator = fal
         override_calling_number: cleanedNumber || null,
         override_calling_number_enabled: overrideEnabled,
         silent_new_patient_registration: silentRegistration,
+        inactivity_timeout_seconds: Math.round(inactivityTimeoutSec),
         prompt_parts: promptParts,
       });
       applyResponse(updated);
@@ -458,6 +468,35 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({ isOperator = fal
               </button>
             </div>
 
+            {/* Inactivity Auto-Hangup Timeout */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100">
+                  <Timer className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Caller Silence Auto-Hangup Timeout</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Nudges halfway through and automatically ends the call if the caller stays silent for this total duration (10–300 sec, default 30 sec).
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  type="number"
+                  min={10}
+                  max={300}
+                  step={5}
+                  disabled={isOperator}
+                  value={inactivityTimeoutSec}
+                  onChange={(e) => setInactivityTimeoutSec(Number(e.target.value))}
+                  className="w-24 px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono text-center bg-white disabled:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+                <span className="text-xs font-semibold text-slate-500">sec</span>
+              </div>
+            </div>
+
             {/* 5 Editable Prompt Sections */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-5">
               <div>
@@ -560,6 +599,10 @@ export const AgentConfigTab: React.FC<AgentConfigTabProps> = ({ isOperator = fal
               <div>
                 <span className="font-semibold">New Patient Registration:</span>{" "}
                 {silentRegistration ? "Silent (automatic after name + 10-digit phone)" : "Confirm first"}
+              </div>
+              <div>
+                <span className="font-semibold">Silence Auto-Hangup:</span>{" "}
+                {inactivityTimeoutSec} seconds
               </div>
             </div>
 

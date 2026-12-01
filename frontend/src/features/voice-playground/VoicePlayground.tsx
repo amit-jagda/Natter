@@ -36,15 +36,15 @@ const getInitialCallGreeting = (
     if (language === "gu") {
       return `Namaste! ${hospitalName} ma aapnu swagat chhe. Doctor appointment ke hospital inquiry ma hu tamne kevi rite madad kari shaku?`;
     }
-    return `Thank you for calling ${hospitalName}. How may I assist you with your doctor appointments or hospital inquiries today?`;
+    return `Thanks for calling ${hospitalName}. How can I help?`;
   }
   if (language === "hi") {
-    return `Namaste! Main ${hospitalName} se call kar rahi hoon. Aapki doctor appointment ya hospital inquiry me main kya sahayata kar sakti hoon?`;
+    return `Namaste! Main ${hospitalName} se bol rahi hoon. Bataiye, kya madad kar sakti hoon?`;
   }
   if (language === "gu") {
-    return `Namaste! Hu ${hospitalName} mathi call kari rahi chhu. Tamari doctor appointment ke hospital inquiry ma hu kevi rite madad kari shaku?`;
+    return `Namaste! Hu ${hospitalName} mathi bolu chhu. Kaho, hu tamne kevi rite madad kari shaku?`;
   }
-  return `Hello! I am calling from ${hospitalName}. How may I assist you with your doctor appointments or hospital inquiries today?`;
+  return `Hi, I'm calling from ${hospitalName}. How can I help you today?`;
 };
 
 interface ConversationTurn {
@@ -175,12 +175,36 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const activeCallIdRef = useRef<string>("");
   const handleSendTurnRef = useRef<(text: string) => void>(() => {});
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const inactivityHangupTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityStageRef = useRef<number>(0);
+  const inactivityTimeoutSecRef = useRef<number>(30);
   const shouldEndAfterSpeechRef = useRef<boolean>(false);
   const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const botSpeakingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const botSpeakStartTimeRef = useRef<number>(0);
+
+  // Fetch tenant inactivity auto-hangup threshold (default 30s)
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .get<{ inactivity_timeout_seconds?: number }>("/api/v1/tenants/me/agent-config")
+      .then((cfg) => {
+        if (
+          !cancelled &&
+          typeof cfg?.inactivity_timeout_seconds === "number" &&
+          cfg.inactivity_timeout_seconds >= 10
+        ) {
+          inactivityTimeoutSecRef.current = cfg.inactivity_timeout_seconds;
+        }
+      })
+      .catch(() => {
+        // Keep default 30s threshold when offline or unauthenticated
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Initialize SpeechSynthesis Voices cache on browser mount
   useEffect(() => {
@@ -228,6 +252,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     if (inactivityTimerRef.current) {
       clearTimeout(inactivityTimerRef.current);
       inactivityTimerRef.current = null;
+    }
+    if (inactivityHangupTimerRef.current) {
+      clearTimeout(inactivityHangupTimerRef.current);
+      inactivityHangupTimerRef.current = null;
     }
 
     if (botSpeakingTimeoutRef.current) {
@@ -330,6 +358,8 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     }
   }, []);
 
+  const onBotSpeechEndedRef = useRef<() => void>(() => {});
+
   // Robust Bot Speech Synthesis with voice binding and Chrome unpause
   const speakBotReply = useCallback((text: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -390,68 +420,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       isBotSpeakingRef.current = false;
       setIsBotSpeaking(false);
       currentUtteranceRef.current = null;
-
-      if (shouldEndAfterSpeechRef.current) {
-        shouldEndAfterSpeechRef.current = false;
-        cleanupCall();
-        const sid = activeCallIdRef.current;
-        if (sid) {
-          apiClient.post(`/api/v1/voice/sessions/${encodeURIComponent(sid)}/reset`).catch(() => {});
-        }
-        return;
-      }
-
-      if (callStatusRef.current === "connected" && !isMutedRef.current && recognitionRef.current) {
-        try {
-          recognitionRef.current.start();
-        } catch {
-          // Already actively listening
-        }
-      }
-
-      // Start silence inactivity timer while waiting for user's reply
-      if (callStatusRef.current === "connected") {
-        if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-        inactivityTimerRef.current = setTimeout(() => {
-          if (callStatusRef.current !== "connected" || isBotSpeakingRef.current || isProcessingTurnRef.current) {
-            return;
-          }
-          if (inactivityStageRef.current === 0) {
-            inactivityStageRef.current = 1;
-            const nudge =
-              languageRef.current === "hi"
-                ? "Kya aap sun paa rahe hain? Kripya batayein main aapki kya sahayata kar sakti hoon."
-                : "Are you still there? Please let me know how I can help you.";
-            setConversation((prev) => [
-              ...prev,
-              {
-                id: `bot-nudge-${Date.now()}`,
-                sender: "bot",
-                text: nudge,
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              },
-            ]);
-            speakBotReply(nudge);
-          } else {
-            inactivityStageRef.current = 2;
-            shouldEndAfterSpeechRef.current = true;
-            const goodbye =
-              languageRef.current === "hi"
-                ? "Koi pratikriya na milne ke kaaran main call samapt kar rahi hoon. Dhanyavaad, namaste!"
-                : `Since I haven't heard from you, I will end the call now. Please reach out to ${hospitalNameRef.current} anytime. Goodbye!`;
-            setConversation((prev) => [
-              ...prev,
-              {
-                id: `bot-bye-${Date.now()}`,
-                sender: "bot",
-                text: goodbye,
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              },
-            ]);
-            speakBotReply(goodbye);
-          }
-        }, 15000);
-      }
+      onBotSpeechEndedRef.current();
     };
     utterance.onerror = (e) => {
       if (e.error !== "canceled" && e.error !== "interrupted") {
@@ -474,6 +443,127 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       }
     }, 50);
   }, []);
+
+  // Shared post-speech lifecycle handler for both Web Speech and backend TTS audio
+  onBotSpeechEndedRef.current = () => {
+    if (shouldEndAfterSpeechRef.current) {
+      shouldEndAfterSpeechRef.current = false;
+      cleanupCall();
+      const sid = activeCallIdRef.current;
+      if (sid) {
+        apiClient.post(`/api/v1/voice/sessions/${encodeURIComponent(sid)}/reset`).catch(() => {});
+      }
+      return;
+    }
+
+    if (callStatusRef.current === "connected" && !isMutedRef.current && recognitionRef.current) {
+      try {
+        recognitionRef.current.start();
+      } catch {
+        // Already actively listening
+      }
+    }
+
+    // Start deterministic silence inactivity timers:
+    // 1) Nudge at T/2 (e.g. 15s), 2) Auto-terminate at T (e.g. 30s) independently of speechSynthesis.onend
+    if (callStatusRef.current === "connected") {
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+      if (inactivityHangupTimerRef.current) {
+        clearTimeout(inactivityHangupTimerRef.current);
+        inactivityHangupTimerRef.current = null;
+      }
+
+      const totalDelayMs = Math.max(10000, Math.round(inactivityTimeoutSecRef.current * 1000));
+      const halfDelayMs = Math.round(totalDelayMs / 2);
+
+      inactivityTimerRef.current = setTimeout(() => {
+        if (callStatusRef.current !== "connected" || isBotSpeakingRef.current || isProcessingTurnRef.current) {
+          return;
+        }
+        if (inactivityStageRef.current === 0) {
+          inactivityStageRef.current = 1;
+          const nudge =
+            languageRef.current === "hi"
+              ? "Kya aap sun paa rahe hain? Kripya batayein main aapki kya sahayata kar sakti hoon."
+              : "Are you still there? Please let me know how I can help you.";
+          setConversation((prev) => [
+            ...prev,
+            {
+              id: `bot-nudge-${Date.now()}`,
+              sender: "bot",
+              text: nudge,
+              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            },
+          ]);
+          apiClient
+            .post<{ audio_base64?: string | null; audio_mime_type?: string | null }>("/api/v1/voice/tts", {
+              text: nudge,
+              language: languageRef.current,
+            })
+            .then((tts) => {
+              if (callStatusRef.current !== "connected") return;
+              if (tts?.audio_base64) {
+                playBackendAudio(tts.audio_base64, tts.audio_mime_type || "audio/mpeg", nudge);
+              } else {
+                speakBotReply(nudge);
+              }
+            })
+            .catch(() => {
+              if (callStatusRef.current === "connected") speakBotReply(nudge);
+            });
+        }
+      }, halfDelayMs);
+
+      inactivityHangupTimerRef.current = setTimeout(() => {
+        if (callStatusRef.current !== "connected" || isProcessingTurnRef.current) {
+          return;
+        }
+        inactivityStageRef.current = 2;
+        shouldEndAfterSpeechRef.current = true;
+        const goodbye =
+          languageRef.current === "hi"
+            ? "Koi pratikriya na milne ke kaaran main call samapt kar rahi hoon. Dhanyavaad, namaste!"
+            : `Since I haven't heard from you, I will end the call now. Please reach out to ${hospitalNameRef.current} anytime. Goodbye!`;
+        setConversation((prev) => [
+          ...prev,
+          {
+            id: `bot-bye-${Date.now()}`,
+            sender: "bot",
+            text: goodbye,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          },
+        ]);
+        apiClient
+          .post<{ audio_base64?: string | null; audio_mime_type?: string | null }>("/api/v1/voice/tts", {
+            text: goodbye,
+            language: languageRef.current,
+          })
+          .then((tts) => {
+            if (tts?.audio_base64) {
+              playBackendAudio(tts.audio_base64, tts.audio_mime_type || "audio/mpeg", goodbye);
+            } else {
+              speakBotReply(goodbye);
+            }
+          })
+          .catch(() => speakBotReply(goodbye));
+
+        // Safety fallback in case audio/speech playback never fires onended
+        setTimeout(() => {
+          if (shouldEndAfterSpeechRef.current && callStatusRef.current === "connected") {
+            shouldEndAfterSpeechRef.current = false;
+            cleanupCall();
+            const sid = activeCallIdRef.current;
+            if (sid) {
+              apiClient.post(`/api/v1/voice/sessions/${encodeURIComponent(sid)}/reset`).catch(() => {});
+            }
+          }
+        }, 7000);
+      }, totalDelayMs);
+    }
+  };
 
   // Play Natural Neural Audio from Backend with Web Speech Fallback
   const playBackendAudio = useCallback(
@@ -505,12 +595,17 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           botSpeakStartTimeRef.current = Date.now();
           isBotSpeakingRef.current = true;
           setIsBotSpeaking(true);
+          if (inactivityTimerRef.current) {
+            clearTimeout(inactivityTimerRef.current);
+            inactivityTimerRef.current = null;
+          }
         };
 
         audio.onended = () => {
           isBotSpeakingRef.current = false;
           setIsBotSpeaking(false);
           currentAudioRef.current = null;
+          onBotSpeechEndedRef.current();
         };
 
         audio.onerror = (e) => {
@@ -544,6 +639,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       if (inactivityTimerRef.current) {
         clearTimeout(inactivityTimerRef.current);
         inactivityTimerRef.current = null;
+      }
+      if (inactivityHangupTimerRef.current) {
+        clearTimeout(inactivityHangupTimerRef.current);
+        inactivityHangupTimerRef.current = null;
       }
       handleUserInterruption();
 
