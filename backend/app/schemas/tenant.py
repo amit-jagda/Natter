@@ -219,3 +219,52 @@ class AgentConfigRead(BaseModel):
     static_parts: List[StaticPromptPartItem]
     full_assembled_prompt: str
     hospital_name: str
+
+
+class TwilioConfigUpdate(BaseModel):
+    """Per-tenant Twilio cloud calling configuration persisted in PostgreSQL."""
+
+    account_sid: Optional[str] = Field(default=None, max_length=128)
+    auth_token: Optional[str] = Field(default=None, max_length=256)
+    phone_number: Optional[str] = Field(default=None, max_length=32)
+    to_phone_number: Optional[str] = Field(default=None, max_length=32)
+    webhook_url: Optional[str] = Field(default=None, max_length=512)
+    call_url: Optional[str] = Field(default=None, max_length=512)
+    tts_voice: str = Field(default="Google.en-IN-Neural2-A", max_length=128)
+    language: str = Field(default="en-IN", max_length=32)
+    speech_timeout: str = Field(default="auto", max_length=16)
+    default_country_code: str = Field(default="+91", max_length=8)
+
+    @field_validator(
+        "account_sid",
+        "auth_token",
+        "phone_number",
+        "to_phone_number",
+        "webhook_url",
+        "call_url",
+    )
+    @classmethod
+    def strip_optional_text(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+
+class TwilioConfigRead(BaseModel):
+    """Sanitized per-tenant Twilio configuration response."""
+
+    tenant_id: str
+    hospital_name: str
+    configured: bool
+    account_sid: Optional[str] = None
+    auth_token_set: bool = False
+    auth_token_preview: Optional[str] = None
+    phone_number: Optional[str] = None
+    to_phone_number: Optional[str] = None
+    webhook_url: Optional[str] = None
+    call_url: Optional[str] = None
+    tts_voice: str = "Google.en-IN-Neural2-A"
+    language: str = "en-IN"
+    speech_timeout: str = "auto"
+    default_country_code: str = "+91"

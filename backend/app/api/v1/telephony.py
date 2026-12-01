@@ -221,6 +221,41 @@ class TwilioCallRequest(BaseModel):
     call_url: Optional[str] = Field(None, description="Custom Twilio webhook URL (defaults to TWILIO_CALL_URL from .env)")
 
 
+class TwilioTestCallRequest(BaseModel):
+    to_phone: Optional[str] = Field(None, description="Recipient mobile number override for test call")
+    patient_name: Optional[str] = Field("Patient", description="Optional caller name for test greeting")
+
+
+def _extract_tenant_twilio_config(tenant: Optional[Tenant]) -> Optional[Dict[str, Any]]:
+    """Extract tenant's DB-stored Twilio configuration if present."""
+    if tenant is None or not isinstance(getattr(tenant, "settings", None), dict):
+        return None
+    raw = tenant.settings.get("twilio_config")
+    return raw if isinstance(raw, dict) and raw else None
+
+
+async def _resolve_twilio_config_for_turn(
+    db: AsyncSession,
+    resolved_tenant_id: Optional[str],
+    resolved_call_id: str,
+) -> Optional[Dict[str, Any]]:
+    """Resolve per-tenant Twilio config from active call cache or PostgreSQL."""
+    cached_cfg = twilio_service._active_calls.get(resolved_call_id, {}).get("twilio_config")
+    if isinstance(cached_cfg, dict) and cached_cfg:
+        return cached_cfg
+    if resolved_tenant_id and resolved_tenant_id != "default":
+        try:
+            t_res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(str(resolved_tenant_id))))
+            t_obj = t_res.scalar_one_or_none()
+            cfg = _extract_tenant_twilio_config(t_obj)
+            if cfg and resolved_call_id in twilio_service._active_calls:
+                twilio_service._active_calls[resolved_call_id]["twilio_config"] = cfg
+            return cfg
+        except Exception:
+            pass
+    return None
+
+
 @router.get("/twilio/config-status", summary="Check Twilio configuration status")
 async def get_twilio_status() -> Dict[str, Any]:
     """Checks whether Twilio credentials are configured in the environment."""
@@ -244,6 +279,7 @@ async def direct_twilio_call(
     base_url = str(request.base_url).rstrip("/")
     resolved_tenant_id = None
     hospital_name = "Hospital"
+    tenant_twilio_cfg: Optional[Dict[str, Any]] = None
 
     # 1. Try resolving tenant from user's JWT Authorization token
     auth_header = request.headers.get("Authorization", "")
@@ -259,6 +295,7 @@ async def direct_twilio_call(
                 if t_user:
                     resolved_tenant_id = str(t_user.id)
                     hospital_name = t_user.name or "Hospital"
+                    tenant_twilio_cfg = _extract_tenant_twilio_config(t_user)
         except Exception:
             pass
 
@@ -283,17 +320,69 @@ async def direct_twilio_call(
             if chosen_t:
                 resolved_tenant_id = str(chosen_t.id)
                 hospital_name = chosen_t.name or "Hospital"
+                tenant_twilio_cfg = _extract_tenant_twilio_config(chosen_t)
         except Exception:
             pass
 
     return await twilio_service.initiate_outbound_call(
-        to_phone=to_phone or settings.TWILIO_TO_PHONE_NUMBER,
-        from_phone=settings.TWILIO_PHONE_NUMBER,
+        to_phone=to_phone or (tenant_twilio_cfg or {}).get("to_phone_number") or settings.TWILIO_TO_PHONE_NUMBER,
+        from_phone=(tenant_twilio_cfg or {}).get("phone_number") or settings.TWILIO_PHONE_NUMBER,
         patient_name="Patient",
         hospital_name=hospital_name,
         callback_base_url=base_url,
-        call_url=settings.TWILIO_CALL_URL,
+        call_url=(tenant_twilio_cfg or {}).get("call_url") or settings.TWILIO_CALL_URL,
         tenant_id=resolved_tenant_id,
+        twilio_config=tenant_twilio_cfg,
+    )
+
+
+@router.post("/twilio/test-call", summary="Dispatch test Twilio call using tenant DB configuration")
+async def test_tenant_twilio_call(
+    request: Request,
+    payload: Optional[TwilioTestCallRequest] = None,
+    tenant: Tenant = Depends(get_current_tenant),
+) -> Dict[str, Any]:
+    """Places a test outbound Twilio call using strictly the tenant's DB-saved Twilio configuration (no .env fallback)."""
+    payload_obj = payload or TwilioTestCallRequest()
+    cfg = _extract_tenant_twilio_config(tenant) or {}
+    account_sid = (cfg.get("account_sid") or "").strip()
+    auth_token = (cfg.get("auth_token") or "").strip()
+    from_number = (cfg.get("phone_number") or "").strip()
+    to_number = (payload_obj.to_phone or cfg.get("to_phone_number") or "").strip()
+    webhook_url = (cfg.get("webhook_url") or "").strip()
+    call_url = (cfg.get("call_url") or "").strip()
+
+    missing = []
+    if not account_sid:
+        missing.append("Account SID")
+    if not auth_token:
+        missing.append("Auth Token")
+    if not from_number:
+        missing.append("Twilio From Number")
+    if not to_number:
+        missing.append("Test Recipient Phone Number")
+    if not (webhook_url or call_url):
+        missing.append("Public Webhook Base URL")
+
+    if missing:
+        msg = f"Please fill and save the missing Twilio DB settings first: {', '.join(missing)}."
+        return {
+            "status": "failed",
+            "configured": False,
+            "error": msg,
+            "message": msg,
+        }
+
+    return await twilio_service.initiate_outbound_call(
+        to_phone=to_number,
+        from_phone=from_number,
+        patient_name=payload_obj.patient_name or "Patient",
+        hospital_name=tenant.name or "Hospital",
+        callback_base_url=webhook_url or None,
+        call_url=call_url or None,
+        tenant_id=str(tenant.id),
+        twilio_config=cfg,
+        strict_db_only=True,
     )
 
 
@@ -305,9 +394,15 @@ async def dispatch_twilio_call(
 ) -> Dict[str, Any]:
     """Places an outbound telephone call to the patient's real phone via Twilio."""
     payload_obj = payload or TwilioCallRequest()
-    target_to = payload_obj.patient_phone or settings.TWILIO_TO_PHONE_NUMBER
+    tenant_twilio_cfg = _extract_tenant_twilio_config(tenant)
+    target_to = (
+        payload_obj.patient_phone
+        or (tenant_twilio_cfg or {}).get("to_phone_number")
+        or settings.TWILIO_TO_PHONE_NUMBER
+    )
     hospital_number = (
         payload_obj.hospital_phone
+        or (tenant_twilio_cfg or {}).get("phone_number")
         or (tenant.phone_number if tenant else None)
         or settings.TWILIO_PHONE_NUMBER
         or ""
@@ -320,8 +415,9 @@ async def dispatch_twilio_call(
         patient_name=payload_obj.patient_name or "Patient",
         hospital_name=(tenant.name if tenant else "Hospital"),
         callback_base_url=base_url,
-        call_url=payload_obj.call_url or settings.TWILIO_CALL_URL,
+        call_url=payload_obj.call_url or (tenant_twilio_cfg or {}).get("call_url") or settings.TWILIO_CALL_URL,
         tenant_id=str(tenant.id) if tenant else None,
+        twilio_config=tenant_twilio_cfg,
     )
     return result
 
@@ -453,8 +549,22 @@ async def get_initial_twiml(
             "status": "in-progress",
         }
 
+    tenant_twilio_cfg = _extract_tenant_twilio_config(active_t) or await _resolve_twilio_config_for_turn(
+        db, resolved_tenant_id, resolved_call_id
+    )
+    use_strict_db = bool(tenant_twilio_cfg)
+    effective_base_url = (
+        (tenant_twilio_cfg or {}).get("webhook_url")
+        if use_strict_db
+        else ((tenant_twilio_cfg or {}).get("webhook_url") or base_url)
+    )
+    effective_base_url = (effective_base_url or base_url).rstrip("/")
+    runtime_cfg = twilio_service._resolve_runtime_config(
+        tenant_twilio_cfg, strict_db_only=use_strict_db
+    )
+
     session = session_store.get_or_create_session(resolved_call_id)
-    is_inbound = not call_id or bool(caller_phone and caller_phone != settings.TWILIO_PHONE_NUMBER)
+    is_inbound = not call_id or bool(caller_phone and caller_phone != runtime_cfg["phone_number"])
 
     if is_inbound and caller_phone:
         greeting_text = (
@@ -475,17 +585,19 @@ async def get_initial_twiml(
         "[TWILIO][TWIML] call_id=%s tenant=%s voice=%s lang=%s base_url=%s",
         resolved_call_id,
         resolved_tenant_id,
-        getattr(settings, "TWILIO_TTS_VOICE", twilio_service.voice),
-        getattr(settings, "TWILIO_LANGUAGE", twilio_service.language),
-        base_url,
+        runtime_cfg["tts_voice"],
+        runtime_cfg["language"],
+        effective_base_url,
     )
     xml_content = twilio_service.generate_initial_twiml(
         call_id=resolved_call_id,
         patient_name=resolved_patient,
         hospital_name=resolved_hospital,
-        callback_base_url=base_url,
+        callback_base_url=effective_base_url,
         custom_greeting=greeting_text,
         tenant_id=resolved_tenant_id,
+        twilio_config=tenant_twilio_cfg,
+        strict_db_only=use_strict_db,
     )
     return Response(content=xml_content, media_type="application/xml")
 
@@ -597,13 +709,21 @@ async def process_twilio_turn(
         except Exception:
             bot_reply = "Thank you for calling. Our hospital receptionist is available to assist you with appointment bookings and doctor schedules."
 
+    tenant_twilio_cfg = await _resolve_twilio_config_for_turn(
+        db, resolved_tenant_id, resolved_call_id
+    )
+    use_strict_db = bool(tenant_twilio_cfg)
+    effective_base_url = ((tenant_twilio_cfg or {}).get("webhook_url") or base_url).rstrip("/")
+
     session.add_message("assistant", bot_reply)
     xml_content = twilio_service.generate_turn_twiml(
         call_id=resolved_call_id,
         bot_reply=bot_reply,
-        callback_base_url=base_url,
+        callback_base_url=effective_base_url,
         is_closing=is_closing,
         tenant_id=resolved_tenant_id,
+        twilio_config=tenant_twilio_cfg,
+        strict_db_only=use_strict_db,
     )
     logger.info(
         "[TWILIO][TURN_OUT] call_id=%s elapsed_ms=%.0f closing=%s",

@@ -809,35 +809,6 @@ EXOTEL_CALLER_ID=0xxxxxxxxxx`;
                       </span>
                     </button>
 
-                    {selectedProvider === "twilio" && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setIsCallingApi(true);
-                          setApiError(null);
-                          try {
-                            const res = await apiClient.post<any>("/api/v1/telephony/twilio/direct-call");
-                            setApiResponse(res);
-                            if (res.status === "queued") {
-                              setCallStatus("dialing");
-                            } else {
-                              setApiError(res.error || res.message || "Failed to trigger call");
-                            }
-                          } catch (err: any) {
-                            setApiError(err?.response?.data?.detail || err?.message || "Failed to trigger call");
-                          } finally {
-                            setIsCallingApi(false);
-                          }
-                        }}
-                        disabled={isCallingApi}
-                        className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all cursor-pointer disabled:opacity-50"
-                        title="Call the verified phone number configured in .env (+919328291692)"
-                      >
-                        <PhoneCall className="h-4 w-4" />
-                        <span>Call .env (+91 93282 91692)</span>
-                      </button>
-                    )}
-
                     {(selectedProvider === "twilio" || selectedProvider === "exotel") && (
                       <button
                         type="button"

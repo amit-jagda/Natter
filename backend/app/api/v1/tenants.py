@@ -20,6 +20,8 @@ from app.schemas.tenant import (
     StaticPromptPartItem,
     TenantRead,
     TenantUpdate,
+    TwilioConfigRead,
+    TwilioConfigUpdate,
 )
 from app.services.conversation.prompts import (
     DEFAULT_AGENT_CONFIG,
@@ -262,3 +264,90 @@ async def reset_current_tenant_agent_config(
     await db.commit()
     await db.refresh(tenant)
     return await _build_agent_config_response(tenant, db)
+
+
+def _serialize_twilio_config(tenant: Tenant) -> TwilioConfigRead:
+    """Serialize tenant.settings['twilio_config'] cleanly without leaking raw auth token."""
+    raw = (
+        (tenant.settings or {}).get("twilio_config")
+        if isinstance(tenant.settings, dict)
+        else None
+    )
+    cfg = raw if isinstance(raw, dict) else {}
+    token = (cfg.get("auth_token") or "").strip()
+    preview = f"{'•' * max(4, len(token) - 4)}{token[-4:]}" if len(token) > 4 else ("••••" if token else None)
+
+    account_sid = (cfg.get("account_sid") or "").strip() or None
+    phone_number = (cfg.get("phone_number") or "").strip() or None
+    return TwilioConfigRead(
+        tenant_id=str(tenant.id),
+        hospital_name=tenant.name,
+        configured=bool(account_sid and token and phone_number),
+        account_sid=account_sid,
+        auth_token_set=bool(token),
+        auth_token_preview=preview,
+        phone_number=phone_number,
+        to_phone_number=(cfg.get("to_phone_number") or "").strip() or None,
+        webhook_url=(cfg.get("webhook_url") or "").strip() or None,
+        call_url=(cfg.get("call_url") or "").strip() or None,
+        tts_voice=(cfg.get("tts_voice") or "Google.en-IN-Neural2-A").strip(),
+        language=(cfg.get("language") or "en-IN").strip(),
+        speech_timeout=(cfg.get("speech_timeout") or "auto").strip(),
+        default_country_code=(cfg.get("default_country_code") or "+91").strip(),
+    )
+
+
+@router.get(
+    "/me/twilio-config",
+    response_model=TwilioConfigRead,
+    summary="Get per-tenant Twilio configuration saved in DB",
+)
+async def get_current_tenant_twilio_config(
+    tenant: Tenant = Depends(get_current_tenant),
+) -> TwilioConfigRead:
+    """Return Twilio configuration persisted for the current hospital tenant."""
+    return _serialize_twilio_config(tenant)
+
+
+@router.put(
+    "/me/twilio-config",
+    response_model=TwilioConfigRead,
+    summary="Save per-tenant Twilio configuration in DB",
+)
+async def update_current_tenant_twilio_config(
+    payload: TwilioConfigUpdate,
+    tenant: Tenant = Depends(get_current_tenant),
+    admin_user: User = Depends(require_write_permission),
+    db: AsyncSession = Depends(get_db),
+) -> TwilioConfigRead:
+    """Persist per-tenant Twilio calling settings into Tenant.settings['twilio_config']."""
+    next_settings = dict(tenant.settings or {})
+    existing_raw = next_settings.get("twilio_config")
+    existing = existing_raw if isinstance(existing_raw, dict) else {}
+
+    incoming_token = (payload.auth_token or "").strip()
+    is_masked_placeholder = bool(incoming_token) and (
+        "•" in incoming_token or incoming_token.startswith("***")
+    )
+    resolved_token = (
+        existing.get("auth_token")
+        if (not incoming_token or is_masked_placeholder)
+        else incoming_token
+    )
+
+    next_settings["twilio_config"] = {
+        "account_sid": payload.account_sid,
+        "auth_token": (resolved_token or "").strip() or None,
+        "phone_number": payload.phone_number,
+        "to_phone_number": payload.to_phone_number,
+        "webhook_url": payload.webhook_url.rstrip("/") if payload.webhook_url else None,
+        "call_url": payload.call_url,
+        "tts_voice": payload.tts_voice or "Google.en-IN-Neural2-A",
+        "language": payload.language or "en-IN",
+        "speech_timeout": payload.speech_timeout or "auto",
+        "default_country_code": payload.default_country_code or "+91",
+    }
+    tenant.settings = next_settings
+    await db.commit()
+    await db.refresh(tenant)
+    return _serialize_twilio_config(tenant)

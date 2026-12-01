@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import { RootLayout } from "@/layouts/RootLayout";
 import { HomePage } from "@/routes/HomePage";
 import { NotFoundPage } from "@/routes/NotFoundPage";
-import { VoicePlayground } from "@/features/voice-playground";
+import { VoiceStudioHub } from "@/features/voice-playground";
 import { HospitalDashboard } from "@/features/hospital/HospitalDashboard";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
@@ -39,7 +39,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "playground",
-        element: <VoicePlayground />,
+        element: <VoiceStudioHub />,
       },
       {
         path: "*",

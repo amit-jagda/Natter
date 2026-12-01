@@ -1,36 +1,17 @@
-import React, { useState } from "react";
+import React from "react";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth-context";
-import { apiClient } from "@/lib/api-client";
 import {
   LogOut,
   PhoneCall,
   ArrowRight,
   LayoutDashboard,
-  Loader2,
 } from "lucide-react";
 
 export const RootLayout: React.FC = () => {
   const { isAuthenticated, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [isCallingTwilio, setIsCallingTwilio] = useState(false);
-
-  const handleTwilioDirectCall = async () => {
-    setIsCallingTwilio(true);
-    try {
-      const res = await apiClient.post<any>("/api/v1/telephony/twilio/direct-call");
-      if (res.status === "queued") {
-        alert(`📞 Call Dispatched to ${res.patient_phone || "+919328291692"} via Twilio! (Call SID: ${res.twilio_sid})`);
-      } else {
-        alert(`Twilio Notice: ${res.error || res.message || "Could not dispatch call"}`);
-      }
-    } catch (err: any) {
-      alert(`Twilio Error: ${err?.response?.data?.detail || err?.message || "Failed to trigger call"}`);
-    } finally {
-      setIsCallingTwilio(false);
-    }
-  };
 
   const handleLogout = () => {
     logout();
@@ -67,16 +48,6 @@ export const RootLayout: React.FC = () => {
 
           {/* Right Header Actions */}
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleTwilioDirectCall}
-              disabled={isCallingTwilio}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-              title="Direct cellular call to .env recipient (+91 93282 91692) via Twilio"
-            >
-              {isCallingTwilio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneCall className="h-3.5 w-3.5" />}
-              <span>{isCallingTwilio ? "Dialing..." : "Call 9328291692"}</span>
-            </button>
             {isAuthenticated ? (
               <div className="flex items-center gap-2 sm:gap-3">
                 <Link
