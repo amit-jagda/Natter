@@ -8,11 +8,12 @@ Provides:
 5. Patient appointment history retrieval.
 """
 
+import asyncio
 import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -34,6 +35,34 @@ from app.services.healthcare.availability_service import (
 )
 
 logger = logging.getLogger(__name__)
+_bg_connector_tasks: Set[asyncio.Task[Any]] = set()
+
+
+def _schedule_connector_sync(tenant_id: uuid.UUID, appointment_data: Dict[str, Any]) -> None:
+    """Dispatch external Google/Radicale connector sync in the background so voice turns never block."""
+    async def _run_sync() -> None:
+        try:
+            from app.database.session import AsyncSessionLocal
+            from app.services.healthcare.connector_sync_service import ConnectorSyncService
+
+            if AsyncSessionLocal is None:
+                return
+            async with AsyncSessionLocal() as bg_db:
+                await ConnectorSyncService.dispatch_appointment_created(
+                    db=bg_db,
+                    tenant_id=tenant_id,
+                    appointment_data=appointment_data,
+                )
+        except Exception as sync_err:
+            logger.warning("Non-blocking external connector sync error: %s", sync_err)
+
+    try:
+        loop = asyncio.get_running_loop()
+        task = loop.create_task(_run_sync())
+        _bg_connector_tasks.add(task)
+        task.add_done_callback(_bg_connector_tasks.discard)
+    except Exception as exc:
+        logger.debug("Skipped background connector sync scheduling: %s", exc)
 
 
 @dataclass
@@ -228,29 +257,24 @@ class AppointmentService:
             patient_name = patient.name if patient else "Patient"
             patient_phone = patient.phone if patient else ""
 
-            # Dispatch appointment event to active hospital connectors only after commit
+            # Dispatch appointment event to active hospital connectors asynchronously after commit
             if commit:
-                try:
-                    from app.services.healthcare.connector_sync_service import ConnectorSyncService
-                    await ConnectorSyncService.dispatch_appointment_created(
-                        db=db,
-                        tenant_id=tenant_id,
-                        appointment_data={
-                            "appointment_id": str(apt.id),
-                            "doctor_id": str(doctor_id),
-                            "doctor_name": doctor_name,
-                            "patient_id": str(patient_id),
-                            "patient_name": patient_name,
-                            "patient_phone": patient_phone,
-                            "appointment_date": str(appointment_date),
-                            "start_time": f"{start_t.hour:02d}:{start_t.minute:02d}",
-                            "end_time": f"{end_t.hour:02d}:{end_t.minute:02d}",
-                            "status": "confirmed",
-                            "notes": notes,
-                        },
-                    )
-                except Exception as sync_err:
-                    logger.warning("Non-blocking external connector sync error: %s", sync_err)
+                _schedule_connector_sync(
+                    tenant_id=tenant_id,
+                    appointment_data={
+                        "appointment_id": str(apt.id),
+                        "doctor_id": str(doctor_id),
+                        "doctor_name": doctor_name,
+                        "patient_id": str(patient_id),
+                        "patient_name": patient_name,
+                        "patient_phone": patient_phone,
+                        "appointment_date": str(appointment_date),
+                        "start_time": f"{start_t.hour:02d}:{start_t.minute:02d}",
+                        "end_time": f"{end_t.hour:02d}:{end_t.minute:02d}",
+                        "status": "confirmed",
+                        "notes": notes,
+                    },
+                )
 
             return BookingResult(
                 success=True,
@@ -392,11 +416,9 @@ class AppointmentService:
             )
 
         try:
-            from app.services.healthcare.connector_sync_service import ConnectorSyncService
             pat_res = await db.execute(select(Patient).where(Patient.id == apt.patient_id))
             pat = pat_res.scalar_one_or_none()
-            await ConnectorSyncService.dispatch_appointment_created(
-                db=db,
+            _schedule_connector_sync(
                 tenant_id=tenant_id,
                 appointment_data={
                     "appointment_id": str(new_booking.appointment_id),

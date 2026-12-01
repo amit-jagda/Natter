@@ -7,6 +7,7 @@ and handle conversational turns with interruption (barge-in).
 
 import logging
 import re
+import time
 import uuid
 from typing import Any, Dict, Optional
 from urllib.parse import quote_plus
@@ -470,6 +471,14 @@ async def get_initial_twiml(
 
     session.add_message("assistant", greeting_text)
 
+    logger.info(
+        "[TWILIO][TWIML] call_id=%s tenant=%s voice=%s lang=%s base_url=%s",
+        resolved_call_id,
+        resolved_tenant_id,
+        getattr(settings, "TWILIO_TTS_VOICE", twilio_service.voice),
+        getattr(settings, "TWILIO_LANGUAGE", twilio_service.language),
+        base_url,
+    )
     xml_content = twilio_service.generate_initial_twiml(
         call_id=resolved_call_id,
         patient_name=resolved_patient,
@@ -489,6 +498,7 @@ async def process_twilio_turn(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Processes spoken speech from patient, queries AI voice agent with healthcare tools, and responds with audio via TwiML."""
+    turn_started = time.perf_counter()
     webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
     if webhook_override:
         base_url = webhook_override.rstrip("/")
@@ -505,6 +515,12 @@ async def process_twilio_turn(
 
     resolved_call_id = call_id or str(form_data.get("CallSid") or "unknown_call")
     caller_phone = str(form_data.get("From", "")).strip()
+    logger.info(
+        "[TWILIO][TURN_IN] call_id=%s speech_result=%r call_status=%s",
+        resolved_call_id,
+        speech_result,
+        form_data.get("CallStatus"),
+    )
     session = session_store.get_or_create_session(resolved_call_id)
     if speech_result:
         session.add_message("user", speech_result)
@@ -588,6 +604,12 @@ async def process_twilio_turn(
         callback_base_url=base_url,
         is_closing=is_closing,
         tenant_id=resolved_tenant_id,
+    )
+    logger.info(
+        "[TWILIO][TURN_OUT] call_id=%s elapsed_ms=%.0f closing=%s",
+        resolved_call_id,
+        (time.perf_counter() - turn_started) * 1000,
+        is_closing,
     )
     return Response(content=xml_content, media_type="application/xml")
 

@@ -180,11 +180,11 @@ class Settings(BaseSettings):
     TWILIO_TO_PHONE_NUMBER: Optional[str] = None
     TWILIO_CALL_URL: Optional[str] = None
     TWILIO_WEBHOOK_URL: Optional[str] = None
-    TWILIO_TTS_VOICE: str = "Polly.Aditi"
+    TWILIO_TTS_VOICE: str = "Google.en-IN-Neural2-A"
     TWILIO_LANGUAGE: str = "en-IN"
     TWILIO_SPEECH_TIMEOUT: str = "auto"
     TWILIO_GATHER_TIMEOUT: int = 8
-    TWILIO_SPEECH_MODEL: str = "phone_call"
+    TWILIO_SPEECH_MODEL: str = ""
     TWILIO_DEFAULT_COUNTRY_CODE: str = "+91"
     TWILIO_HTTP_TIMEOUT: float = 15.0
     PUBLIC_URL: Optional[str] = None

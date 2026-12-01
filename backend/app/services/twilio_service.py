@@ -53,7 +53,7 @@ class TwilioTelephonyService:
         self.default_to_phone = settings.TWILIO_TO_PHONE_NUMBER
         self.default_call_url = settings.TWILIO_CALL_URL
         self.webhook_url = settings.TWILIO_WEBHOOK_URL or settings.PUBLIC_URL
-        self.voice = getattr(settings, "TWILIO_TTS_VOICE", "Polly.Aditi")
+        self.voice = getattr(settings, "TWILIO_TTS_VOICE", "Google.en-IN-Neural2-A")
         self.language = getattr(settings, "TWILIO_LANGUAGE", "en-IN")
         self.speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", "auto")
         self.http_timeout = getattr(settings, "TWILIO_HTTP_TIMEOUT", 15.0)
@@ -228,6 +228,58 @@ class TwilioTelephonyService:
                 "message": str(exc),
             }
 
+    def _resolve_turn_action_url(
+        self,
+        call_id: str,
+        callback_base_url: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+    ) -> str:
+        """Build XML-escaped webhook URL for Twilio turn callbacks."""
+        base = (
+            settings.TWILIO_WEBHOOK_URL
+            or settings.PUBLIC_URL
+            or self.webhook_url
+            or callback_base_url
+            or ""
+        ).rstrip("/")
+        if base.startswith("http://") and not any(h in base for h in ["localhost", "127.0.0.1", "0.0.0.0"]):
+            base = "https://" + base[len("http://"):]
+
+        turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
+        if tenant_id:
+            turn_action_url += f"&tenant_id={tenant_id}"
+        return xml_escape(turn_action_url)
+
+    def _build_gather_response_twiml(
+        self,
+        *,
+        safe_action_url: str,
+        safe_prompt: str,
+        safe_reprompt: str,
+        safe_goodbye: str,
+    ) -> str:
+        """Build TwiML <Response> with speech gather, reprompt fallback, and clean hangup."""
+        voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
+        language = getattr(settings, "TWILIO_LANGUAGE", self.language)
+        speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
+        gather_timeout = getattr(settings, "TWILIO_GATHER_TIMEOUT", 8)
+        speech_model = getattr(settings, "TWILIO_SPEECH_MODEL", "").strip()
+        # Only attach speechModel when explicitly set; 'phone_call' is unsupported for en-IN.
+        speech_model_attr = f' speechModel="{xml_escape(speech_model)}"' if speech_model else ""
+        hints = xml_escape(TWILIO_DEFAULT_HINTS)
+
+        return f"""<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" timeout="{gather_timeout}"{speech_model_attr} hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
+        <Say voice="{voice}" language="{language}">{safe_prompt}</Say>
+    </Gather>
+    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="3" timeout="{gather_timeout}"{speech_model_attr} hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
+        <Say voice="{voice}" language="{language}">{safe_reprompt}</Say>
+    </Gather>
+    <Say voice="{voice}" language="{language}">{safe_goodbye}</Say>
+    <Hangup/>
+</Response>"""
+
     def generate_initial_twiml(
         self,
         call_id: str,
@@ -242,42 +294,14 @@ class TwilioTelephonyService:
             f"Hello {patient_name}, this is the Voice AI receptionist calling from {hospital_name}. "
             f"How can I assist you with your healthcare consultation or doctor appointment today?"
         )
-        base = (
-            settings.TWILIO_WEBHOOK_URL
-            or settings.PUBLIC_URL
-            or self.webhook_url
-            or callback_base_url
-            or ""
-        ).rstrip("/")
-        if base.startswith("http://") and not any(h in base for h in ["localhost", "127.0.0.1", "0.0.0.0"]):
-            base = "https://" + base[len("http://"):]
-
-        turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
-        if tenant_id:
-            turn_action_url += f"&tenant_id={tenant_id}"
-
-        safe_action_url = xml_escape(turn_action_url)
-        safe_greeting = xml_escape(greeting)
+        safe_action_url = self._resolve_turn_action_url(call_id, callback_base_url, tenant_id)
         safe_hospital = xml_escape(hospital_name)
-
-        voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
-        language = getattr(settings, "TWILIO_LANGUAGE", self.language)
-        speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
-        gather_timeout = getattr(settings, "TWILIO_GATHER_TIMEOUT", 8)
-        speech_model = getattr(settings, "TWILIO_SPEECH_MODEL", "phone_call")
-        hints = TWILIO_DEFAULT_HINTS
-
-        return f"""<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
-        <Say voice="{voice}" language="{language}">{safe_greeting}</Say>
-    </Gather>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="3" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
-        <Say voice="{voice}" language="{language}">Are you still there? Please let me know how I can help you with your doctor appointment.</Say>
-    </Gather>
-    <Say voice="{voice}" language="{language}">Thank you for calling {safe_hospital}. Have a healthy day. Goodbye.</Say>
-    <Hangup/>
-</Response>"""
+        return self._build_gather_response_twiml(
+            safe_action_url=safe_action_url,
+            safe_prompt=xml_escape(greeting),
+            safe_reprompt="Are you still there? Please let me know how I can help you with your doctor appointment.",
+            safe_goodbye=f"Thank you for calling {safe_hospital}. Have a healthy day. Goodbye.",
+        )
 
     def generate_turn_twiml(
         self,
@@ -288,29 +312,9 @@ class TwilioTelephonyService:
         tenant_id: Optional[str] = None,
     ) -> str:
         """Returns TwiML with the Voice AI's spoken reply and next speech gather with barge-in configured via .env."""
-        base = (
-            settings.TWILIO_WEBHOOK_URL
-            or settings.PUBLIC_URL
-            or self.webhook_url
-            or callback_base_url
-            or ""
-        ).rstrip("/")
-        if base.startswith("http://") and not any(h in base for h in ["localhost", "127.0.0.1", "0.0.0.0"]):
-            base = "https://" + base[len("http://"):]
-
-        turn_action_url = f"{base}/api/v1/telephony/twilio/turn?call_id={call_id}"
-        if tenant_id:
-            turn_action_url += f"&tenant_id={tenant_id}"
-
-        safe_action_url = xml_escape(turn_action_url)
-        safe_reply = xml_escape(bot_reply)
-
         voice = getattr(settings, "TWILIO_TTS_VOICE", self.voice)
         language = getattr(settings, "TWILIO_LANGUAGE", self.language)
-        speech_timeout = getattr(settings, "TWILIO_SPEECH_TIMEOUT", self.speech_timeout)
-        gather_timeout = getattr(settings, "TWILIO_GATHER_TIMEOUT", 8)
-        speech_model = getattr(settings, "TWILIO_SPEECH_MODEL", "phone_call")
-        hints = TWILIO_DEFAULT_HINTS
+        safe_reply = xml_escape(bot_reply)
 
         if is_closing:
             return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -319,17 +323,13 @@ class TwilioTelephonyService:
     <Hangup/>
 </Response>"""
 
-        return f"""<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="{speech_timeout}" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
-        <Say voice="{voice}" language="{language}">{safe_reply}</Say>
-    </Gather>
-    <Gather input="speech" action="{safe_action_url}" method="POST" speechTimeout="3" timeout="{gather_timeout}" speechModel="{speech_model}" hints="{hints}" actionOnEmptyResult="true" language="{language}" bargeIn="true">
-        <Say voice="{voice}" language="{language}">Are you still with me? Please say yes to book an appointment, or let me know what you need.</Say>
-    </Gather>
-    <Say voice="{voice}" language="{language}">Thank you for contacting our hospital. Have a wonderful day.</Say>
-    <Hangup/>
-</Response>"""
+        safe_action_url = self._resolve_turn_action_url(call_id, callback_base_url, tenant_id)
+        return self._build_gather_response_twiml(
+            safe_action_url=safe_action_url,
+            safe_prompt=safe_reply,
+            safe_reprompt="Are you still with me? Please say yes to book an appointment, or let me know what you need.",
+            safe_goodbye="Thank you for contacting our hospital. Have a wonderful day.",
+        )
 
     def update_call_status(self, call_id: str, new_status: str) -> None:
         """Updates status of active call."""
