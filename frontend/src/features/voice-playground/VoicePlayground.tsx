@@ -19,6 +19,33 @@ import {
 } from "lucide-react";
 import { Room } from "livekit-client";
 import { apiClient } from "@/lib/api-client";
+import { useAuth } from "@/lib/auth-context";
+
+type CallDirection = "outbound" | "inbound";
+type PlaygroundLanguage = "auto" | "en" | "hi" | "gu";
+
+const getInitialCallGreeting = (
+  hospitalName: string,
+  language: PlaygroundLanguage,
+  callDirection: CallDirection = "outbound"
+): string => {
+  if (callDirection === "inbound") {
+    if (language === "hi") {
+      return `Namaste! ${hospitalName} me aapka swagat hai. Aapki doctor appointment ya OPD inquiry me main kya sahayata kar sakti hoon?`;
+    }
+    if (language === "gu") {
+      return `Namaste! ${hospitalName} ma aapnu swagat chhe. Doctor appointment ke hospital inquiry ma hu tamne kevi rite madad kari shaku?`;
+    }
+    return `Thanks for calling ${hospitalName}. How can I help?`;
+  }
+  if (language === "hi") {
+    return `Namaste! Main ${hospitalName} se bol rahi hoon. Bataiye, kya madad kar sakti hoon?`;
+  }
+  if (language === "gu") {
+    return `Namaste! Hu ${hospitalName} mathi bolu chhu. Kaho, hu tamne kevi rite madad kari shaku?`;
+  }
+  return `Hi, I'm calling from ${hospitalName}. How can I help you today?`;
+};
 
 interface ConversationTurn {
   id: string;
@@ -87,7 +114,13 @@ export interface VoicePlaygroundProps {
 }
 
 export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContainer: propPortalContainer }) => {
-  // Call Lifecycle & Controls State (Default to Auto Mirror)
+  const { tenant, user } = useAuth();
+  const hospitalName = tenant?.name?.trim() || "our hospital";
+  const resolvedTenantId = tenant?.id || user?.tenant_id;
+  // Default to outbound call; inbound flow is implemented via getInitialCallGreeting("inbound") but unused by default
+  const defaultCallDirection: CallDirection = "outbound";
+
+  // Call Lifecycle & Controls State (Default to English "en")
   const [callStatus, setCallStatus] = useState<"idle" | "connecting" | "connected" | "ended">("idle");
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [duration, setDuration] = useState<number>(0);
@@ -136,16 +169,42 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const isMutedRef = useRef<boolean>(false);
   const isProcessingTurnRef = useRef<boolean>(false);
   const callStatusRef = useRef<string>("idle");
-  const languageRef = useRef<"auto" | "en" | "hi" | "gu">("auto");
+  const languageRef = useRef<PlaygroundLanguage>("auto");
+  const hospitalNameRef = useRef<string>(hospitalName);
+  hospitalNameRef.current = hospitalName;
   const activeCallIdRef = useRef<string>("");
   const handleSendTurnRef = useRef<(text: string) => void>(() => {});
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const inactivityHangupTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityStageRef = useRef<number>(0);
+  const inactivityTimeoutSecRef = useRef<number>(30);
   const shouldEndAfterSpeechRef = useRef<boolean>(false);
   const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const botSpeakingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const botSpeakStartTimeRef = useRef<number>(0);
+
+  // Fetch tenant inactivity auto-hangup threshold (default 30s)
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .get<{ inactivity_timeout_seconds?: number }>("/api/v1/tenants/me/agent-config")
+      .then((cfg) => {
+        if (
+          !cancelled &&
+          typeof cfg?.inactivity_timeout_seconds === "number" &&
+          cfg.inactivity_timeout_seconds >= 10
+        ) {
+          inactivityTimeoutSecRef.current = cfg.inactivity_timeout_seconds;
+        }
+      })
+      .catch(() => {
+        // Keep default 30s threshold when offline or unauthenticated
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Initialize SpeechSynthesis Voices cache on browser mount
   useEffect(() => {
@@ -193,6 +252,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     if (inactivityTimerRef.current) {
       clearTimeout(inactivityTimerRef.current);
       inactivityTimerRef.current = null;
+    }
+    if (inactivityHangupTimerRef.current) {
+      clearTimeout(inactivityHangupTimerRef.current);
+      inactivityHangupTimerRef.current = null;
     }
 
     if (botSpeakingTimeoutRef.current) {
@@ -295,6 +358,8 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     }
   }, []);
 
+  const onBotSpeechEndedRef = useRef<() => void>(() => {});
+
   // Robust Bot Speech Synthesis with voice binding and Chrome unpause
   const speakBotReply = useCallback((text: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -355,68 +420,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       isBotSpeakingRef.current = false;
       setIsBotSpeaking(false);
       currentUtteranceRef.current = null;
-
-      if (shouldEndAfterSpeechRef.current) {
-        shouldEndAfterSpeechRef.current = false;
-        cleanupCall();
-        const sid = activeCallIdRef.current;
-        if (sid) {
-          apiClient.post(`/api/v1/voice/sessions/${encodeURIComponent(sid)}/reset`).catch(() => {});
-        }
-        return;
-      }
-
-      if (callStatusRef.current === "connected" && !isMutedRef.current && recognitionRef.current) {
-        try {
-          recognitionRef.current.start();
-        } catch {
-          // Already actively listening
-        }
-      }
-
-      // Start silence inactivity timer while waiting for user's reply
-      if (callStatusRef.current === "connected") {
-        if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current);
-        inactivityTimerRef.current = setTimeout(() => {
-          if (callStatusRef.current !== "connected" || isBotSpeakingRef.current || isProcessingTurnRef.current) {
-            return;
-          }
-          if (inactivityStageRef.current === 0) {
-            inactivityStageRef.current = 1;
-            const nudge =
-              languageRef.current === "hi"
-                ? "Kya aap sun paa rahe hain? Kripya batayein main aapki kya sahayata kar sakti hoon."
-                : "Are you still there? Please let me know how I can help you.";
-            setConversation((prev) => [
-              ...prev,
-              {
-                id: `bot-nudge-${Date.now()}`,
-                sender: "bot",
-                text: nudge,
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              },
-            ]);
-            speakBotReply(nudge);
-          } else {
-            inactivityStageRef.current = 2;
-            shouldEndAfterSpeechRef.current = true;
-            const goodbye =
-              languageRef.current === "hi"
-                ? "Koi pratikriya na milne ke kaaran main call samapt kar rahi hoon. Dhanyavaad, namaste!"
-                : "Since I haven't heard from you, I will end the call now. Please call Apollo Metro Hospital anytime. Goodbye!";
-            setConversation((prev) => [
-              ...prev,
-              {
-                id: `bot-bye-${Date.now()}`,
-                sender: "bot",
-                text: goodbye,
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              },
-            ]);
-            speakBotReply(goodbye);
-          }
-        }, 15000);
-      }
+      onBotSpeechEndedRef.current();
     };
     utterance.onerror = (e) => {
       if (e.error !== "canceled" && e.error !== "interrupted") {
@@ -439,6 +443,127 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       }
     }, 50);
   }, []);
+
+  // Shared post-speech lifecycle handler for both Web Speech and backend TTS audio
+  onBotSpeechEndedRef.current = () => {
+    if (shouldEndAfterSpeechRef.current) {
+      shouldEndAfterSpeechRef.current = false;
+      cleanupCall();
+      const sid = activeCallIdRef.current;
+      if (sid) {
+        apiClient.post(`/api/v1/voice/sessions/${encodeURIComponent(sid)}/reset`).catch(() => {});
+      }
+      return;
+    }
+
+    if (callStatusRef.current === "connected" && !isMutedRef.current && recognitionRef.current) {
+      try {
+        recognitionRef.current.start();
+      } catch {
+        // Already actively listening
+      }
+    }
+
+    // Start deterministic silence inactivity timers:
+    // 1) Nudge at T/2 (e.g. 15s), 2) Auto-terminate at T (e.g. 30s) independently of speechSynthesis.onend
+    if (callStatusRef.current === "connected") {
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+      if (inactivityHangupTimerRef.current) {
+        clearTimeout(inactivityHangupTimerRef.current);
+        inactivityHangupTimerRef.current = null;
+      }
+
+      const totalDelayMs = Math.max(10000, Math.round(inactivityTimeoutSecRef.current * 1000));
+      const halfDelayMs = Math.round(totalDelayMs / 2);
+
+      inactivityTimerRef.current = setTimeout(() => {
+        if (callStatusRef.current !== "connected" || isBotSpeakingRef.current || isProcessingTurnRef.current) {
+          return;
+        }
+        if (inactivityStageRef.current === 0) {
+          inactivityStageRef.current = 1;
+          const nudge =
+            languageRef.current === "hi"
+              ? "Kya aap sun paa rahe hain? Kripya batayein main aapki kya sahayata kar sakti hoon."
+              : "Are you still there? Please let me know how I can help you.";
+          setConversation((prev) => [
+            ...prev,
+            {
+              id: `bot-nudge-${Date.now()}`,
+              sender: "bot",
+              text: nudge,
+              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            },
+          ]);
+          apiClient
+            .post<{ audio_base64?: string | null; audio_mime_type?: string | null }>("/api/v1/voice/tts", {
+              text: nudge,
+              language: languageRef.current,
+            })
+            .then((tts) => {
+              if (callStatusRef.current !== "connected") return;
+              if (tts?.audio_base64) {
+                playBackendAudio(tts.audio_base64, tts.audio_mime_type || "audio/mpeg", nudge);
+              } else {
+                speakBotReply(nudge);
+              }
+            })
+            .catch(() => {
+              if (callStatusRef.current === "connected") speakBotReply(nudge);
+            });
+        }
+      }, halfDelayMs);
+
+      inactivityHangupTimerRef.current = setTimeout(() => {
+        if (callStatusRef.current !== "connected" || isProcessingTurnRef.current) {
+          return;
+        }
+        inactivityStageRef.current = 2;
+        shouldEndAfterSpeechRef.current = true;
+        const goodbye =
+          languageRef.current === "hi"
+            ? "Koi pratikriya na milne ke kaaran main call samapt kar rahi hoon. Dhanyavaad, namaste!"
+            : `Since I haven't heard from you, I will end the call now. Please reach out to ${hospitalNameRef.current} anytime. Goodbye!`;
+        setConversation((prev) => [
+          ...prev,
+          {
+            id: `bot-bye-${Date.now()}`,
+            sender: "bot",
+            text: goodbye,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          },
+        ]);
+        apiClient
+          .post<{ audio_base64?: string | null; audio_mime_type?: string | null }>("/api/v1/voice/tts", {
+            text: goodbye,
+            language: languageRef.current,
+          })
+          .then((tts) => {
+            if (tts?.audio_base64) {
+              playBackendAudio(tts.audio_base64, tts.audio_mime_type || "audio/mpeg", goodbye);
+            } else {
+              speakBotReply(goodbye);
+            }
+          })
+          .catch(() => speakBotReply(goodbye));
+
+        // Safety fallback in case audio/speech playback never fires onended
+        setTimeout(() => {
+          if (shouldEndAfterSpeechRef.current && callStatusRef.current === "connected") {
+            shouldEndAfterSpeechRef.current = false;
+            cleanupCall();
+            const sid = activeCallIdRef.current;
+            if (sid) {
+              apiClient.post(`/api/v1/voice/sessions/${encodeURIComponent(sid)}/reset`).catch(() => {});
+            }
+          }
+        }, 7000);
+      }, totalDelayMs);
+    }
+  };
 
   // Play Natural Neural Audio from Backend with Web Speech Fallback
   const playBackendAudio = useCallback(
@@ -470,12 +595,17 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
           botSpeakStartTimeRef.current = Date.now();
           isBotSpeakingRef.current = true;
           setIsBotSpeaking(true);
+          if (inactivityTimerRef.current) {
+            clearTimeout(inactivityTimerRef.current);
+            inactivityTimerRef.current = null;
+          }
         };
 
         audio.onended = () => {
           isBotSpeakingRef.current = false;
           setIsBotSpeaking(false);
           currentAudioRef.current = null;
+          onBotSpeechEndedRef.current();
         };
 
         audio.onerror = (e) => {
@@ -509,6 +639,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
       if (inactivityTimerRef.current) {
         clearTimeout(inactivityTimerRef.current);
         inactivityTimerRef.current = null;
+      }
+      if (inactivityHangupTimerRef.current) {
+        clearTimeout(inactivityHangupTimerRef.current);
+        inactivityHangupTimerRef.current = null;
       }
       handleUserInterruption();
 
@@ -715,13 +849,8 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
     isMutedRef.current = false;
     setCallError(null);
 
-    // Initial greeting in selected language
-    let initialGreeting =
-      language === "gu"
-        ? "નમસ્તે! એપોલો મેટ્રો હોસ્પિટલમાં આપનું સ્વાગત છે. હું આપની ડોક્ટર એપોઇન્ટમેન્ટ અથવા હોસ્પિટલ પૂછપરછમાં શું મદદ કરી શકું?"
-        : language === "hi"
-        ? "नमस्ते! अपोलो मेट्रो हॉस्पिटल में आपका स्वागत है। मैं आपकी डॉक्टर अपॉइंटमेंट या अस्पताल संबंधी क्या सहायता कर सकती हूँ?"
-        : "Thank you for calling Apollo Metro Hospital. How may I assist you with your doctor appointments or hospital inquiries today?";
+    // Initial greeting in selected language (default English, outbound call)
+    let initialGreeting = getInitialCallGreeting(hospitalName, language, defaultCallDirection);
 
     try {
       // Initialize real backend conversation session & greeting
@@ -736,7 +865,9 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
         }>("/api/v1/voice/chat-turn", {
           session_id: newCallId,
           transcript: "Hello",
-          dialed_number: "9328291692",
+           tenant_id: resolvedTenantId,
+          call_direction: defaultCallDirection,
+        
           language,
         });
 
