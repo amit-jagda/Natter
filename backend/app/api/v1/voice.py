@@ -36,6 +36,7 @@ from app.schemas.voice import (
     VoiceTurnTimingsSchema,
 )
 from app.services.conversation.orchestrator import conversation_orchestrator
+from app.services.conversation.prompts import normalize_agent_config
 from app.services.conversation.session_store import conversation_session_store
 from app.services.session_store import session_store
 from app.services.tools.healthcare_tools import healthcare_tool_registry
@@ -285,12 +286,28 @@ async def process_chat_turn(
             detail="Unable to resolve active hospital tenant. Please provide a valid dialed_number (DID) or tenant_id.",
         )
 
+    # Resolve tenant agent config (override calling number takes first priority over patient phone)
+    effective_caller_phone = payload.caller_phone
+    try:
+        t_cfg_res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(resolved_tenant_id)))
+        t_cfg_row = t_cfg_res.scalar_one_or_none()
+        raw_agent_cfg = (
+            t_cfg_row.settings.get("agent_config")
+            if t_cfg_row is not None and isinstance(getattr(t_cfg_row, "settings", None), dict)
+            else None
+        )
+        agent_cfg = normalize_agent_config(raw_agent_cfg)
+        if agent_cfg.get("override_calling_number_enabled") and agent_cfg.get("override_calling_number"):
+            effective_caller_phone = agent_cfg["override_calling_number"]
+    except Exception:
+        pass
+
     # 3. Execute conversational turn
     turn_result = await conversation_orchestrator.execute_turn(
         transcript=payload.transcript,
         session_id=payload.session_id,
         tenant_id=resolved_tenant_id,
-        caller_number=payload.caller_phone,
+        caller_number=effective_caller_phone,
         language=payload.language or "en",
         call_direction=payload.call_direction,
         tool_registry=healthcare_tool_registry,
@@ -330,7 +347,7 @@ async def process_chat_turn(
             session_id=turn_result.session_id,
             tenant_id=resolved_tenant_id,
             transcript=full_transcript,
-            caller_phone=payload.caller_phone,
+            caller_phone=effective_caller_phone,
             dialed_number=payload.dialed_number,
             channel="voice_playground",
             status=turn_result.conversation_status or "completed",

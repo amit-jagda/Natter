@@ -138,3 +138,54 @@ class OnboardingStatusResponse(BaseModel):
     profile_complete: bool
     operating_hours_configured: bool
     doctors_count: int
+
+
+class StaticPromptPartItem(BaseModel):
+    """Read-only universal safety/system guardrail part."""
+    key: str
+    title: str
+    content: str
+
+
+class PromptPartsConfig(BaseModel):
+    """Tenant-editable prompt sections."""
+    persona_and_greeting: str = Field(min_length=10, max_length=2500)
+    spoken_delivery: str = Field(min_length=10, max_length=2500)
+    doctor_list_presentation: str = Field(min_length=10, max_length=2500)
+    patient_registration_and_booking: str = Field(min_length=10, max_length=3000)
+    custom_instructions: str = Field(default="", max_length=2500)
+
+
+class AgentConfigUpdate(BaseModel):
+    """Update payload for tenant AI agent configuration."""
+    override_calling_number: Optional[str] = None
+    override_calling_number_enabled: bool = False
+    silent_new_patient_registration: bool = True
+    prompt_parts: PromptPartsConfig
+
+    @field_validator("override_calling_number")
+    @classmethod
+    def validate_override_number(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "" or (isinstance(v, str) and not v.strip()):
+            return None
+        cleaned = re.sub(r"[\s\-\(\)\.]", "", str(v))
+        if not re.match(r"^\+?[0-9]{10,15}$", cleaned):
+            raise ValueError("Override calling number must be 10 to 15 digits (optional leading +).")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_override_enabled_has_number(self) -> "AgentConfigUpdate":
+        if self.override_calling_number_enabled and not self.override_calling_number:
+            raise ValueError("Override calling number is required when priority override is enabled.")
+        return self
+
+
+class AgentConfigRead(BaseModel):
+    """Full tenant AI agent configuration including locked static parts and assembled preview."""
+    override_calling_number: Optional[str] = None
+    override_calling_number_enabled: bool = False
+    silent_new_patient_registration: bool = True
+    prompt_parts: PromptPartsConfig
+    static_parts: List[StaticPromptPartItem]
+    full_assembled_prompt: str
+    hospital_name: str

@@ -264,11 +264,17 @@ class ConversationOrchestrator:
                         elif h.open_time and h.close_time:
                             hours_lines.append(f"{day_lbl} {h.open_time.strftime('%H:%M')}-{h.close_time.strftime('%H:%M')}")
                     hours_summary = "; ".join(hours_lines) if hours_lines else "Monday to Saturday 09:00-18:00"
+                    raw_agent_cfg = (
+                        tenant_obj.settings.get("agent_config")
+                        if isinstance(getattr(tenant_obj, "settings", None), dict)
+                        else None
+                    )
                     base_prompt = build_system_prompt_with_tenant_context(
                         hospital_name=tenant_obj.name,
                         timezone=tenant_tz,
                         operating_hours_summary=hours_summary,
                         call_direction=state.call_direction,
+                        agent_config=raw_agent_cfg,
                     )
             except Exception as exc:
                 logger.debug("Using fallback system prompt context: %s", exc)

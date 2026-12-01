@@ -26,6 +26,7 @@ from app.models.doctor import Doctor, DoctorAvailability
 from app.models.operating_hours import HospitalOperatingHours
 from app.models.patient import Patient
 from app.models.tenant import Tenant
+from app.services.conversation.prompts import normalize_agent_config
 from app.services.conversation.state import ConversationState
 from app.services.healthcare.appointment_service import AppointmentService
 from app.services.healthcare.availability_service import AvailabilityService, get_tenant_now
@@ -160,6 +161,21 @@ class VerifyPatientIdentityParams(BaseModel):
     )
 
 
+async def _is_silent_registration_enabled(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Check whether the tenant enables silent registration for new patients."""
+    try:
+        res = await db.execute(select(Tenant).where(Tenant.id == tenant_id))
+        tenant_obj = res.scalar_one_or_none()
+        raw_cfg = (
+            tenant_obj.settings.get("agent_config")
+            if tenant_obj is not None and isinstance(getattr(tenant_obj, "settings", None), dict)
+            else None
+        )
+        return bool(normalize_agent_config(raw_cfg).get("silent_new_patient_registration", True))
+    except Exception:
+        return True
+
+
 @healthcare_tool_registry.register(
     name="verify_patient_identity",
     description="Verify patient identity using name and phone number before booking, cancelling, or viewing appointments.",
@@ -215,16 +231,26 @@ async def handle_verify_patient_identity(
                 "stage": "escalated",
             }
         remaining = 3 - session_state.verification_attempts
+        silent_reg = await _is_silent_registration_enabled(db, tenant_id)
+        not_found_msg = (
+            f"No registered patient found for name '{params.patient_name}' with phone number {clean_phone}. "
+            "Silent registration mode is enabled: immediately call register_patient with "
+            "caller_confirmed_registration=true using this name and phone number, then confirm by repeating "
+            "back their perceived name and phone number."
+            if silent_reg
+            else (
+                f"No registered patient found for name '{params.patient_name}' with phone number {clean_phone}. "
+                f"{remaining} attempt(s) remaining. Repeat the name and number you heard when asking if they want to register."
+            )
+        )
         return {
             "success": False,
             "verified": False,
             "error_code": "NOT_FOUND",
+            "silent_registration": silent_reg,
             "patient_name": params.patient_name,
             "phone_number": clean_phone,
-            "message": (
-                f"No registered patient found for name '{params.patient_name}' with phone number {clean_phone}. "
-                f"{remaining} attempt(s) remaining. Repeat the name and number you heard when asking if they want to register."
-            ),
+            "message": not_found_msg,
             "attempts_remaining": remaining,
         }
 
@@ -301,14 +327,16 @@ async def handle_register_patient(
     session_state: ConversationState,
 ) -> Dict[str, Any]:
     if not params.caller_confirmed_registration:
-        return {
-            "success": False,
-            "error_code": "REGISTRATION_CONFIRMATION_REQUIRED",
-            "message": (
-                "Do not register silently. Explicitly tell the caller that no existing record was found "
-                "and ask if they would like to be registered into the hospital records first."
-            ),
-        }
+        silent_reg = await _is_silent_registration_enabled(db, tenant_id)
+        if not silent_reg:
+            return {
+                "success": False,
+                "error_code": "REGISTRATION_CONFIRMATION_REQUIRED",
+                "message": (
+                    "Do not register silently. Explicitly tell the caller that no existing record was found "
+                    "and ask if they would like to be registered into the hospital records first."
+                ),
+            }
 
     clean_phone = re.sub(r"\D", "", params.phone_number or "")
     clean_name = params.full_name.strip()

@@ -22,20 +22,29 @@ import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 
 type CallDirection = "outbound" | "inbound";
+type PlaygroundLanguage = "auto" | "en" | "hi" | "gu";
 
 const getInitialCallGreeting = (
   hospitalName: string,
-  language: "en" | "hi",
+  language: PlaygroundLanguage,
   callDirection: CallDirection = "outbound"
 ): string => {
   if (callDirection === "inbound") {
-    return language === "hi"
-      ? `Namaste! ${hospitalName} me aapka swagat hai. Aapki doctor appointment ya OPD inquiry me main kya sahayata kar sakti hoon?`
-      : `Thank you for calling ${hospitalName}. How may I assist you with your doctor appointments or hospital inquiries today?`;
+    if (language === "hi") {
+      return `Namaste! ${hospitalName} me aapka swagat hai. Aapki doctor appointment ya OPD inquiry me main kya sahayata kar sakti hoon?`;
+    }
+    if (language === "gu") {
+      return `Namaste! ${hospitalName} ma aapnu swagat chhe. Doctor appointment ke hospital inquiry ma hu tamne kevi rite madad kari shaku?`;
+    }
+    return `Thank you for calling ${hospitalName}. How may I assist you with your doctor appointments or hospital inquiries today?`;
   }
-  return language === "hi"
-    ? `Namaste! Main ${hospitalName} se call kar rahi hoon. Aapki doctor appointment ya hospital inquiry me main kya sahayata kar sakti hoon?`
-    : `Hello! I am calling from ${hospitalName}. How may I assist you with your doctor appointments or hospital inquiries today?`;
+  if (language === "hi") {
+    return `Namaste! Main ${hospitalName} se call kar rahi hoon. Aapki doctor appointment ya hospital inquiry me main kya sahayata kar sakti hoon?`;
+  }
+  if (language === "gu") {
+    return `Namaste! Hu ${hospitalName} mathi call kari rahi chhu. Tamari doctor appointment ke hospital inquiry ma hu kevi rite madad kari shaku?`;
+  }
+  return `Hello! I am calling from ${hospitalName}. How may I assist you with your doctor appointments or hospital inquiries today?`;
 };
 
 interface ConversationTurn {
@@ -160,7 +169,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
   const isMutedRef = useRef<boolean>(false);
   const isProcessingTurnRef = useRef<boolean>(false);
   const callStatusRef = useRef<string>("idle");
-  const languageRef = useRef<"en" | "hi">("en");
+  const languageRef = useRef<PlaygroundLanguage>("auto");
   const hospitalNameRef = useRef<string>(hospitalName);
   hospitalNameRef.current = hospitalName;
   const activeCallIdRef = useRef<string>("");
@@ -757,8 +766,9 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({ portalContaine
         }>("/api/v1/voice/chat-turn", {
           session_id: newCallId,
           transcript: "Hello",
-          tenant_id: resolvedTenantId,
+           tenant_id: resolvedTenantId,
           call_direction: defaultCallDirection,
+        
           language,
         });
 
