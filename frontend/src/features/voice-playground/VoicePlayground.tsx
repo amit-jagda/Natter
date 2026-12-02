@@ -164,6 +164,8 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
   const inactivityHangupTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityStageRef = useRef<number>(0);
   const inactivityTimeoutSecRef = useRef<number>(30);
+  const pendingUtteranceRef = useRef<string>("");
+  const utteranceFlushTimerRef = useRef<NodeJS.Timeout | null>(null);
   const shouldEndAfterSpeechRef = useRef<boolean>(false);
   const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -242,6 +244,11 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
     if (inactivityHangupTimerRef.current) {
       clearTimeout(inactivityHangupTimerRef.current);
       inactivityHangupTimerRef.current = null;
+    }
+    pendingUtteranceRef.current = "";
+    if (utteranceFlushTimerRef.current) {
+      clearTimeout(utteranceFlushTimerRef.current);
+      utteranceFlushTimerRef.current = null;
     }
 
     if (botSpeakingTimeoutRef.current) {
@@ -666,7 +673,13 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
         }
 
         const botReply = res.response_text;
-        if (res.conversation_status === "completed" || res.action_signal === "call_completed") {
+        if (
+          res.conversation_status === "completed" ||
+          res.conversation_status === "escalated" ||
+          res.action_signal === "call_completed" ||
+          res.action_signal === "transfer_to_human" ||
+          res.action_signal === "emergency_divert"
+        ) {
           shouldEndAfterSpeechRef.current = true;
         }
         const botTurn: ConversationTurn = {
@@ -730,6 +743,26 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
       recognition.interimResults = true;
       recognition.lang = languageRef.current === "gu" ? "gu-IN" : languageRef.current === "hi" ? "hi-IN" : "en-IN";
 
+      const scheduleUtteranceFlush = (delayMs = 1000) => {
+        if (utteranceFlushTimerRef.current) {
+          clearTimeout(utteranceFlushTimerRef.current);
+        }
+        utteranceFlushTimerRef.current = setTimeout(() => {
+          utteranceFlushTimerRef.current = null;
+          if (callStatusRef.current !== "connected") return;
+          if (isProcessingTurnRef.current) {
+            scheduleUtteranceFlush(300);
+            return;
+          }
+          const merged = pendingUtteranceRef.current.trim();
+          if (merged) {
+            pendingUtteranceRef.current = "";
+            setInterimText("");
+            handleSendTurnRef.current(merged);
+          }
+        }, delayMs);
+      };
+
       recognition.onresult = (event: any) => {
         let interimTranscript = "";
         let finalTranscript = "";
@@ -743,14 +776,41 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
           }
         }
 
-        // Live interim caption
-        if (interimTranscript.trim().length > 0) {
+        const hasInterim = interimTranscript.trim().length > 0;
+        const hasFinal = finalTranscript.trim().length > 0;
+
+        if (hasInterim || hasFinal) {
           inactivityStageRef.current = 0;
           if (inactivityTimerRef.current) {
             clearTimeout(inactivityTimerRef.current);
             inactivityTimerRef.current = null;
           }
-          setInterimText(interimTranscript);
+          if (inactivityHangupTimerRef.current) {
+            clearTimeout(inactivityHangupTimerRef.current);
+            inactivityHangupTimerRef.current = null;
+          }
+        }
+
+        if (hasFinal) {
+          pendingUtteranceRef.current = [pendingUtteranceRef.current, finalTranscript.trim()]
+            .filter(Boolean)
+            .join(" ");
+          const displayCaption = [pendingUtteranceRef.current, interimTranscript.trim()]
+            .filter(Boolean)
+            .join(" ");
+          setInterimText(displayCaption);
+          scheduleUtteranceFlush(1000);
+        }
+
+        // Live interim caption & debounce hold while caller is still speaking
+        if (hasInterim) {
+          const displayCaption = [pendingUtteranceRef.current, interimTranscript.trim()]
+            .filter(Boolean)
+            .join(" ");
+          setInterimText(displayCaption);
+          if (pendingUtteranceRef.current) {
+            scheduleUtteranceFlush(1000);
+          }
           // Instant barge-in: If bot is speaking and caller speaks, interrupt cleanly
           // 800ms guard allows bot audio to start cleanly without being tripped by mic activation/speaker echo
           if (
@@ -760,12 +820,6 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
           ) {
             handleUserInterruption();
           }
-        }
-
-        // Final speech sentence confirmed
-        if (finalTranscript.trim().length > 0) {
-          setInterimText("");
-          handleSendTurnRef.current(finalTranscript.trim());
         }
       };
 

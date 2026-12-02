@@ -67,6 +67,13 @@ _EMERGENCY_CLAIM_RE = re.compile(
     re.IGNORECASE,
 )
 
+_LLM_CLARIFICATION_RE = re.compile(
+    r"\b(didn'?t\s+catch|did\s+not\s+catch|couldn'?t\s+understand|could\s+not\s+understand|"
+    r"didn'?t\s+understand|did\s+not\s+understand|missed\s+what\s+you\s+said|"
+    r"say\s+that\s+again|not\s+clear|unclear|pardon\s+me)\b",
+    re.IGNORECASE,
+)
+
 _VALID_SHORT_REPLIES = {
     "hi",
     "hello",
@@ -444,6 +451,28 @@ class ConversationOrchestrator:
                     "or go to the nearest emergency department immediately while I transfer you to our emergency desk."
                 )
 
+        if not _is_unclear_utterance(clean_input):
+            no_tool_progress = not any(t.get("success") for t in (turn_tool_executions or []))
+            prev_assistant = next(
+                (
+                    m.content.strip().lower()
+                    for m in reversed(state.messages)
+                    if m.role == "assistant" and m.content
+                ),
+                None,
+            )
+            repeated_reply = bool(
+                prev_assistant
+                and spoken_text.strip().lower() == prev_assistant
+                and len(clean_input.split()) <= 2
+            )
+            if no_tool_progress and (
+                _LLM_CLARIFICATION_RE.search(spoken_text or "") or repeated_reply
+            ):
+                state.clarification_count += 1
+            else:
+                state.clarification_count = 0
+
         if state.clarification_count >= 3 and state.action_signal not in (
             "emergency_divert",
             "transfer_to_human",
@@ -473,6 +502,10 @@ class ConversationOrchestrator:
                         "success": True,
                     }
                 )
+            return (
+                "I'm having trouble understanding clearly. Let me transfer you to our hospital "
+                "receptionist who can assist you right away."
+            )
 
         return spoken_text
 
@@ -547,11 +580,9 @@ class ConversationOrchestrator:
                 current_stage="escalated",
             )
 
-        # Update consecutive unclear input counter
+        # Update consecutive unclear input counter (reset happens in _apply_safety_and_clarification_guards if progress is made)
         if _is_unclear_utterance(clean_input):
             state.clarification_count += 1
-        else:
-            state.clarification_count = 0
 
         # 3. Append user message to conversation history
         state.add_message("user", clean_input)
