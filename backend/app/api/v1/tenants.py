@@ -1,6 +1,6 @@
 """Tenants API Router for profile and operating hours."""
 
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -11,6 +11,7 @@ from app.api.v1.onboarding import parse_time_str, serialize_operating_hours
 from app.database.session import get_db
 from app.models.operating_hours import HospitalOperatingHours
 from app.models.tenant import Tenant
+from app.models.twilio_config import TwilioConfig
 from app.models.user import User
 from app.schemas.tenant import (
     AgentConfigRead,
@@ -266,19 +267,21 @@ async def reset_current_tenant_agent_config(
     return await _build_agent_config_response(tenant, db)
 
 
-def _serialize_twilio_config(tenant: Tenant) -> TwilioConfigRead:
-    """Serialize tenant.settings['twilio_config'] cleanly without leaking raw auth token."""
-    raw = (
-        (tenant.settings or {}).get("twilio_config")
-        if isinstance(tenant.settings, dict)
-        else None
+def _serialize_twilio_config(
+    tenant: Tenant,
+    record: Optional[TwilioConfig] = None,
+) -> TwilioConfigRead:
+    """Serialize per-tenant TwilioConfig table row cleanly without leaking raw auth token."""
+    cfg = record or getattr(tenant, "twilio_config", None)
+    token = (getattr(cfg, "auth_token", None) or "").strip() if cfg else ""
+    preview = (
+        f"{'•' * max(4, len(token) - 4)}{token[-4:]}"
+        if len(token) > 4
+        else ("••••" if token else None)
     )
-    cfg = raw if isinstance(raw, dict) else {}
-    token = (cfg.get("auth_token") or "").strip()
-    preview = f"{'•' * max(4, len(token) - 4)}{token[-4:]}" if len(token) > 4 else ("••••" if token else None)
 
-    account_sid = (cfg.get("account_sid") or "").strip() or None
-    phone_number = (cfg.get("phone_number") or "").strip() or None
+    account_sid = ((getattr(cfg, "account_sid", None) or "").strip() or None) if cfg else None
+    phone_number = ((getattr(cfg, "phone_number", None) or "").strip() or None) if cfg else None
     return TwilioConfigRead(
         tenant_id=str(tenant.id),
         hospital_name=tenant.name,
@@ -287,13 +290,13 @@ def _serialize_twilio_config(tenant: Tenant) -> TwilioConfigRead:
         auth_token_set=bool(token),
         auth_token_preview=preview,
         phone_number=phone_number,
-        to_phone_number=(cfg.get("to_phone_number") or "").strip() or None,
-        webhook_url=(cfg.get("webhook_url") or "").strip() or None,
-        call_url=(cfg.get("call_url") or "").strip() or None,
-        tts_voice=(cfg.get("tts_voice") or "Google.en-IN-Neural2-A").strip(),
-        language=(cfg.get("language") or "en-IN").strip(),
-        speech_timeout=(cfg.get("speech_timeout") or "auto").strip(),
-        default_country_code=(cfg.get("default_country_code") or "+91").strip(),
+        to_phone_number=((getattr(cfg, "to_phone_number", None) or "").strip() or None) if cfg else None,
+        webhook_url=((getattr(cfg, "webhook_url", None) or "").strip() or None) if cfg else None,
+        call_url=((getattr(cfg, "call_url", None) or "").strip() or None) if cfg else None,
+        tts_voice=((getattr(cfg, "tts_voice", None) or "Google.en-IN-Neural2-A").strip()) if cfg else "Google.en-IN-Neural2-A",
+        language=((getattr(cfg, "language", None) or "en-IN").strip()) if cfg else "en-IN",
+        speech_timeout=((getattr(cfg, "speech_timeout", None) or "auto").strip()) if cfg else "auto",
+        default_country_code=((getattr(cfg, "default_country_code", None) or "+91").strip()) if cfg else "+91",
     )
 
 
@@ -304,9 +307,12 @@ def _serialize_twilio_config(tenant: Tenant) -> TwilioConfigRead:
 )
 async def get_current_tenant_twilio_config(
     tenant: Tenant = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
 ) -> TwilioConfigRead:
-    """Return Twilio configuration persisted for the current hospital tenant."""
-    return _serialize_twilio_config(tenant)
+    """Return Twilio configuration persisted in the `twilio_configs` table for the tenant."""
+    res = await db.execute(select(TwilioConfig).where(TwilioConfig.tenant_id == tenant.id))
+    record = res.scalar_one_or_none() or getattr(tenant, "twilio_config", None)
+    return _serialize_twilio_config(tenant, record)
 
 
 @router.put(
@@ -320,34 +326,42 @@ async def update_current_tenant_twilio_config(
     admin_user: User = Depends(require_write_permission),
     db: AsyncSession = Depends(get_db),
 ) -> TwilioConfigRead:
-    """Persist per-tenant Twilio calling settings into Tenant.settings['twilio_config']."""
-    next_settings = dict(tenant.settings or {})
-    existing_raw = next_settings.get("twilio_config")
-    existing = existing_raw if isinstance(existing_raw, dict) else {}
+    """Persist per-tenant Twilio calling settings into the `twilio_configs` table."""
+    res = await db.execute(select(TwilioConfig).where(TwilioConfig.tenant_id == tenant.id))
+    record = res.scalar_one_or_none() or getattr(tenant, "twilio_config", None)
 
     incoming_token = (payload.auth_token or "").strip()
     is_masked_placeholder = bool(incoming_token) and (
         "•" in incoming_token or incoming_token.startswith("***")
     )
+    existing_token = (record.auth_token or "") if record else ""
     resolved_token = (
-        existing.get("auth_token")
+        existing_token
         if (not incoming_token or is_masked_placeholder)
         else incoming_token
     )
 
-    next_settings["twilio_config"] = {
-        "account_sid": payload.account_sid,
-        "auth_token": (resolved_token or "").strip() or None,
-        "phone_number": payload.phone_number,
-        "to_phone_number": payload.to_phone_number,
-        "webhook_url": payload.webhook_url.rstrip("/") if payload.webhook_url else None,
-        "call_url": payload.call_url,
-        "tts_voice": payload.tts_voice or "Google.en-IN-Neural2-A",
-        "language": payload.language or "en-IN",
-        "speech_timeout": payload.speech_timeout or "auto",
-        "default_country_code": payload.default_country_code or "+91",
-    }
-    tenant.settings = next_settings
+    if record is None:
+        record = TwilioConfig(tenant_id=tenant.id)
+        db.add(record)
+
+    record.account_sid = (payload.account_sid or "").strip() or None
+    record.auth_token = (resolved_token or "").strip() or None
+    record.phone_number = (payload.phone_number or "").strip() or None
+    record.to_phone_number = (payload.to_phone_number or "").strip() or None
+    record.webhook_url = payload.webhook_url.rstrip("/") if payload.webhook_url else None
+    record.call_url = (payload.call_url or "").strip() or None
+    record.tts_voice = payload.tts_voice or "Google.en-IN-Neural2-A"
+    record.language = payload.language or "en-IN"
+    record.speech_timeout = payload.speech_timeout or "auto"
+    record.default_country_code = payload.default_country_code or "+91"
+
+    tenant.twilio_config = record
+    if isinstance(tenant.settings, dict) and "twilio_config" in tenant.settings:
+        next_settings = dict(tenant.settings)
+        next_settings.pop("twilio_config", None)
+        tenant.settings = next_settings
+
     await db.commit()
-    await db.refresh(tenant)
-    return _serialize_twilio_config(tenant)
+    await db.refresh(record)
+    return _serialize_twilio_config(tenant, record)

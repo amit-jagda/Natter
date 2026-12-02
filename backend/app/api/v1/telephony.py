@@ -24,6 +24,7 @@ from app.database.session import get_db
 from app.models.doctor import Doctor
 from app.models.patient import Patient
 from app.models.tenant import Tenant
+from app.models.twilio_config import TwilioConfig
 from app.models.user import User
 from app.services.conversation.orchestrator import conversation_orchestrator
 from app.services.exotel_service import exotel_service
@@ -227,11 +228,30 @@ class TwilioTestCallRequest(BaseModel):
 
 
 def _extract_tenant_twilio_config(tenant: Optional[Tenant]) -> Optional[Dict[str, Any]]:
-    """Extract tenant's DB-stored Twilio configuration if present."""
-    if tenant is None or not isinstance(getattr(tenant, "settings", None), dict):
+    """Extract DB-loaded TwilioConfig relationship from a Tenant instance if present."""
+    if tenant is None:
         return None
-    raw = tenant.settings.get("twilio_config")
-    return raw if isinstance(raw, dict) and raw else None
+    record = getattr(tenant, "twilio_config", None)
+    if isinstance(record, TwilioConfig):
+        return record.to_runtime_dict()
+    return None
+
+
+async def _load_tenant_twilio_config(
+    db: Optional[AsyncSession],
+    tenant_id: Optional[uuid.UUID],
+    tenant: Optional[Tenant] = None,
+) -> Optional[Dict[str, Any]]:
+    """Load per-tenant Twilio config directly from the `twilio_configs` table."""
+    if db is not None and tenant_id is not None:
+        try:
+            res = await db.execute(select(TwilioConfig).where(TwilioConfig.tenant_id == tenant_id))
+            record = res.scalar_one_or_none()
+            if record is not None:
+                return record.to_runtime_dict()
+        except Exception:
+            pass
+    return _extract_tenant_twilio_config(tenant)
 
 
 async def _resolve_twilio_config_for_turn(
@@ -239,15 +259,18 @@ async def _resolve_twilio_config_for_turn(
     resolved_tenant_id: Optional[str],
     resolved_call_id: str,
 ) -> Optional[Dict[str, Any]]:
-    """Resolve per-tenant Twilio config from active call cache or PostgreSQL."""
+    """Resolve per-tenant Twilio config from active call cache or `twilio_configs` table."""
     cached_cfg = twilio_service._active_calls.get(resolved_call_id, {}).get("twilio_config")
     if isinstance(cached_cfg, dict) and cached_cfg:
         return cached_cfg
     if resolved_tenant_id and resolved_tenant_id != "default":
         try:
-            t_res = await db.execute(select(Tenant).where(Tenant.id == uuid.UUID(str(resolved_tenant_id))))
-            t_obj = t_res.scalar_one_or_none()
-            cfg = _extract_tenant_twilio_config(t_obj)
+            tenant_uuid = uuid.UUID(str(resolved_tenant_id))
+            cfg = await _load_tenant_twilio_config(db, tenant_uuid)
+            if not cfg:
+                t_res = await db.execute(select(Tenant).where(Tenant.id == tenant_uuid))
+                t_obj = t_res.scalar_one_or_none()
+                cfg = _extract_tenant_twilio_config(t_obj)
             if cfg and resolved_call_id in twilio_service._active_calls:
                 twilio_service._active_calls[resolved_call_id]["twilio_config"] = cfg
             return cfg
@@ -295,7 +318,7 @@ async def direct_twilio_call(
                 if t_user:
                     resolved_tenant_id = str(t_user.id)
                     hospital_name = t_user.name or "Hospital"
-                    tenant_twilio_cfg = _extract_tenant_twilio_config(t_user)
+                    tenant_twilio_cfg = await _load_tenant_twilio_config(db, t_user.id, t_user)
         except Exception:
             pass
 
@@ -320,7 +343,7 @@ async def direct_twilio_call(
             if chosen_t:
                 resolved_tenant_id = str(chosen_t.id)
                 hospital_name = chosen_t.name or "Hospital"
-                tenant_twilio_cfg = _extract_tenant_twilio_config(chosen_t)
+                tenant_twilio_cfg = await _load_tenant_twilio_config(db, chosen_t.id, chosen_t)
         except Exception:
             pass
 
@@ -341,10 +364,11 @@ async def test_tenant_twilio_call(
     request: Request,
     payload: Optional[TwilioTestCallRequest] = None,
     tenant: Tenant = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Places a test outbound Twilio call using strictly the tenant's DB-saved Twilio configuration (no .env fallback)."""
     payload_obj = payload or TwilioTestCallRequest()
-    cfg = _extract_tenant_twilio_config(tenant) or {}
+    cfg = (await _load_tenant_twilio_config(db, tenant.id, tenant)) or {}
     account_sid = (cfg.get("account_sid") or "").strip()
     auth_token = (cfg.get("auth_token") or "").strip()
     from_number = (cfg.get("phone_number") or "").strip()
@@ -391,10 +415,13 @@ async def dispatch_twilio_call(
     request: Request,
     payload: Optional[TwilioCallRequest] = None,
     tenant: Tenant = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Places an outbound telephone call to the patient's real phone via Twilio."""
     payload_obj = payload or TwilioCallRequest()
-    tenant_twilio_cfg = _extract_tenant_twilio_config(tenant)
+    tenant_twilio_cfg = (
+        await _load_tenant_twilio_config(db, tenant.id, tenant) if tenant else None
+    )
     target_to = (
         payload_obj.patient_phone
         or (tenant_twilio_cfg or {}).get("to_phone_number")
@@ -549,9 +576,11 @@ async def get_initial_twiml(
             "status": "in-progress",
         }
 
-    tenant_twilio_cfg = _extract_tenant_twilio_config(active_t) or await _resolve_twilio_config_for_turn(
-        db, resolved_tenant_id, resolved_call_id
-    )
+    tenant_twilio_cfg = (
+        await _load_tenant_twilio_config(db, active_t.id, active_t)
+        if active_t is not None
+        else None
+    ) or await _resolve_twilio_config_for_turn(db, resolved_tenant_id, resolved_call_id)
     use_strict_db = bool(tenant_twilio_cfg)
     effective_base_url = (
         (tenant_twilio_cfg or {}).get("webhook_url")

@@ -135,12 +135,19 @@ async def test_initiate_outbound_call_success_mock_httpx():
         status_code=201,
         json={"sid": "CAabcdef123456", "status": "queued"},
     )
+    test_cfg = {
+        "account_sid": "ACtest00000000000000000000000001",
+        "auth_token": "test_auth_token_001",
+        "phone_number": "+17372508034",
+        "webhook_url": "https://test-webhook.example.com",
+    }
     with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
         mock_post.return_value = mock_response
         result = await twilio_service.initiate_outbound_call(
             to_phone="+919328291692",
             from_phone="+17372508034",
             call_url="https://webhooks.twilio.com/v1/Voice/Template/voice_speech_recognition",
+            twilio_config=test_cfg,
         )
         assert result["status"] == "queued"
         assert result["twilio_sid"] == "CAabcdef123456"
@@ -159,11 +166,18 @@ async def test_initiate_outbound_call_trial_unverified_error_mock_httpx():
         status_code=422,
         json=error_payload,
     )
+    test_cfg = {
+        "account_sid": "ACtest00000000000000000000000001",
+        "auth_token": "test_auth_token_001",
+        "phone_number": "+17372508034",
+        "webhook_url": "https://test-webhook.example.com",
+    }
     with patch("httpx.AsyncClient.post", new_callable=AsyncMock) as mock_post:
         mock_post.return_value = mock_response
         result = await twilio_service.initiate_outbound_call(
             to_phone="+918980616264",
             from_phone="+17372508034",
+            twilio_config=test_cfg,
         )
         assert result["status"] == "failed"
         assert result["status_code"] == 422

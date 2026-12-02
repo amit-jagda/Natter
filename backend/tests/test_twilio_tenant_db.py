@@ -21,6 +21,7 @@ from app.database.session import get_db
 from app.main import app
 from app.models.enums import TenantRole, UserStatus
 from app.models.tenant import Tenant
+from app.models.twilio_config import TwilioConfig
 from app.models.user import User
 
 
@@ -39,14 +40,32 @@ class _FakeScalarResult:
 
 
 class _FakeAsyncDB:
-    """In-memory async DB session stub supporting Tenant lookup and commit/refresh."""
+    """In-memory async DB session stub supporting Tenant and TwilioConfig table queries."""
 
     def __init__(self, tenants: List[Tenant]):
         self.tenants = tenants
+        self.twilio_configs: Dict[uuid.UUID, TwilioConfig] = {}
+        for t in tenants:
+            rec = getattr(t, "twilio_config", None)
+            if isinstance(rec, TwilioConfig):
+                self.twilio_configs[t.id] = rec
         self.committed = False
+
+    def add(self, obj: Any) -> None:
+        if isinstance(obj, TwilioConfig):
+            if obj.id is None:
+                obj.id = uuid.uuid4()
+            self.twilio_configs[obj.tenant_id] = obj
 
     async def execute(self, statement: Any):
         stmt_str = str(statement)
+        if "FROM twilio_configs" in stmt_str:
+            compiled = statement.compile()
+            for val in compiled.params.values():
+                if isinstance(val, uuid.UUID):
+                    rec = self.twilio_configs.get(val)
+                    return _FakeScalarResult([rec] if rec else [])
+            return _FakeScalarResult(list(self.twilio_configs.values()))
         if "FROM tenants" in stmt_str:
             compiled = statement.compile()
             for val in compiled.params.values():
@@ -63,15 +82,27 @@ class _FakeAsyncDB:
         return None
 
 
-def _make_tenant(name: str, slug: str, settings_dict: Optional[Dict[str, Any]] = None) -> Tenant:
-    return Tenant(
-        id=uuid.uuid4(),
+def _make_tenant(
+    name: str,
+    slug: str,
+    twilio_cfg: Optional[Dict[str, Any]] = None,
+) -> Tenant:
+    tenant_id = uuid.uuid4()
+    tenant = Tenant(
+        id=tenant_id,
         name=name,
         slug=slug,
         is_active=True,
         timezone="Asia/Kolkata",
-        settings=settings_dict or {},
+        settings={},
     )
+    if twilio_cfg is not None:
+        tenant.twilio_config = TwilioConfig(
+            id=uuid.uuid4(),
+            tenant_id=tenant_id,
+            **twilio_cfg,
+        )
+    return tenant
 
 
 def _make_admin_user(tenant: Tenant) -> User:
@@ -179,7 +210,9 @@ async def test_put_twilio_config_per_tenant_isolation_and_token_preservation():
             saved_2 = put_resp_2.json()
             assert saved_2["auth_token_set"] is True
             assert saved_2["tts_voice"] == "Polly.Kajal-Neural"
-            assert tenant_a.settings["twilio_config"]["auth_token"] == "tok_xyz_secret_1234"
+            assert tenant_a.twilio_config is not None
+            assert tenant_a.twilio_config.auth_token == "tok_xyz_secret_1234"
+            assert fake_db.twilio_configs[tenant_a.id].tts_voice == "Polly.Kajal-Neural"
 
     # Tenant B must remain completely unconfigured
     with _override_tenant_context(tenant_b, user_b, fake_db):
@@ -222,15 +255,13 @@ async def test_test_call_requires_webhook_url_in_tenant_db():
     tenant = _make_tenant(
         "Partial DB Tenant",
         "partial-db",
-        settings_dict={
-            "twilio_config": {
-                "account_sid": "AC_PARTIAL_001",
-                "auth_token": "tok_partial",
-                "phone_number": "+14150002222",
-                "to_phone_number": "+919111222333",
-                "webhook_url": None,
-                "call_url": None,
-            }
+        twilio_cfg={
+            "account_sid": "AC_PARTIAL_001",
+            "auth_token": "tok_partial",
+            "phone_number": "+14150002222",
+            "to_phone_number": "+919111222333",
+            "webhook_url": None,
+            "call_url": None,
         },
     )
     user = _make_admin_user(tenant)
@@ -256,19 +287,17 @@ async def test_test_call_uses_strictly_tenant_db_config_ignoring_conflicting_env
     tenant = _make_tenant(
         "XYZ Hospital",
         "xyz-strict",
-        settings_dict={
-            "twilio_config": {
-                "account_sid": "AC_TENANT_DB_999",
-                "auth_token": "tenant_db_secret_tok",
-                "phone_number": "+14158880000",
-                "to_phone_number": "+919328211111",
-                "webhook_url": "https://tenant-db-tunnel.example.com",
-                "call_url": None,
-                "tts_voice": "Google.en-IN-Neural2-A",
-                "language": "en-IN",
-                "speech_timeout": "auto",
-                "default_country_code": "+91",
-            }
+        twilio_cfg={
+            "account_sid": "AC_TENANT_DB_999",
+            "auth_token": "tenant_db_secret_tok",
+            "phone_number": "+14158880000",
+            "to_phone_number": "+919328211111",
+            "webhook_url": "https://tenant-db-tunnel.example.com",
+            "call_url": None,
+            "tts_voice": "Google.en-IN-Neural2-A",
+            "language": "en-IN",
+            "speech_timeout": "auto",
+            "default_country_code": "+91",
         },
     )
     user = _make_admin_user(tenant)
@@ -310,18 +339,16 @@ async def test_twiml_and_turn_use_tenant_db_voice_language_and_webhook():
     tenant = _make_tenant(
         "XYZ Care",
         "xyz-voice",
-        settings_dict={
-            "twilio_config": {
-                "account_sid": "AC_TENANT_VOICE_1",
-                "auth_token": "tok_voice_1",
-                "phone_number": "+14157770000",
-                "to_phone_number": "+919328291692",
-                "webhook_url": "https://db-voice-webhook.example.com",
-                "tts_voice": "Google.hi-IN-Neural2-A",
-                "language": "hi-IN",
-                "speech_timeout": "4",
-                "default_country_code": "+91",
-            }
+        twilio_cfg={
+            "account_sid": "AC_TENANT_VOICE_1",
+            "auth_token": "tok_voice_1",
+            "phone_number": "+14157770000",
+            "to_phone_number": "+919328291692",
+            "webhook_url": "https://db-voice-webhook.example.com",
+            "tts_voice": "Google.hi-IN-Neural2-A",
+            "language": "hi-IN",
+            "speech_timeout": "4",
+            "default_country_code": "+91",
         },
     )
     user = _make_admin_user(tenant)
