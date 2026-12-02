@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from app.models.doctor import Doctor
     from app.models.operating_hours import HospitalOperatingHours
     from app.models.patient import Patient
+    from app.models.twilio_config import TwilioConfig
     from app.models.user import User
 
 
@@ -109,6 +110,13 @@ class Tenant(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     call_sessions: Mapped[List["CallSession"]] = relationship(
         "CallSession",
         back_populates="tenant",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    twilio_config: Mapped[Optional["TwilioConfig"]] = relationship(
+        "TwilioConfig",
+        back_populates="tenant",
+        uselist=False,
         cascade="all, delete-orphan",
         lazy="selectin",
     )
