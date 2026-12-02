@@ -455,18 +455,18 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
   const headerActionsContent = (
     <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
       {/* Download Sample Template Dropdown / Buttons */}
-      <div className="flex items-center gap-1 bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] rounded-xl p-1">
+      <div className="flex items-center gap-1 bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] rounded-xl p-1">
         <button
           type="button"
           onClick={() => handleDownloadSample("xlsx")}
           disabled={isDownloadingSample}
           title="Download sample Excel template (.xlsx)"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#150f26] dark:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#0A2540] dark:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
         >
           {isDownloadingSample ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7c3aed]" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#3B30C4]" />
           ) : (
-            <Download className="h-3.5 w-3.5 text-[#7c3aed]" />
+            <Download className="h-3.5 w-3.5 text-[#3B30C4]" />
           )}
           <span>Sample Excel</span>
         </button>
@@ -477,12 +477,12 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
         type="button"
         onClick={handleExportExcel}
         disabled={isExporting || patients.length === 0}
-        className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-[#150f26] dark:text-white text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer"
+        className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#E3E8EE] dark:border-[#233044] bg-[#FBFAFF] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-[#0A2540] dark:text-white text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer"
       >
         {isExporting ? (
-          <Loader2 className="h-4 w-4 animate-spin text-[#7c3aed]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#3B30C4]" />
         ) : (
-          <FileSpreadsheet className="h-4 w-4 text-[#7c3aed]" />
+          <FileSpreadsheet className="h-4 w-4 text-[#3B30C4]" />
         )}
         <span>Export Records</span>
       </button>
@@ -497,7 +497,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
               setImportResult(null);
               setShowImportModal(true);
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-900/40 bg-purple-50 dark:bg-purple-950/30 hover:bg-purple-100 text-[#7c3aed] dark:text-purple-300 text-xs font-semibold transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#D4D0FA] dark:border-purple-900/40 bg-[#EEF0FF] dark:bg-purple-950/30 hover:bg-[#EEF0FF] text-[#3B30C4] dark:text-purple-300 text-xs font-semibold transition-all cursor-pointer"
           >
             <Upload className="h-4 w-4" />
             <span>Import Excel</span>
@@ -506,7 +506,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
           <button
             type="button"
             onClick={handleOpenAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] transition-all cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Add Patient</span>
@@ -523,7 +523,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
 
       {/* Operator Permission Banner */}
       {isOperator && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center gap-3">
+        <div className="p-4 rounded-[12px] bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center gap-3">
           <ShieldAlert className="h-5 w-5 shrink-0" />
           <div className="text-xs sm:text-sm">
             <span className="font-semibold">Operator View Only:</span> You have view-only access. You can view patient lists, filter by date, download sample templates, and export records.
@@ -532,25 +532,25 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
       )}
 
       {/* Main Container */}
-      <div className="p-6 rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-6">
+      <div className="p-6 rounded-[12px] bg-white border border-[#E3E8EE] shadow-sm space-y-6">
         {/* Detailed Point-Wise Import Errors Top Banner with Clean Button */}
         {importBannerErrors.length > 0 && (
-          <div className="p-4 rounded-2xl bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-900/40 space-y-3">
+          <div className="p-4 rounded-[12px] bg-[#FEE2E2] border border-[#FECACA] space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-red-700 dark:text-red-300">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#991B1B]">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>Import Row Errors ({importBannerErrors.length} issues detected):</span>
               </div>
               <button
                 type="button"
                 onClick={() => setImportBannerErrors([])}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/40 hover:bg-red-200 dark:hover:bg-red-900/60 transition-colors cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold text-[#991B1B] bg-white/70 hover:bg-white transition-colors cursor-pointer"
                 title="Clear and clean error list"
               >
                 <span>Clean / Dismiss</span>
               </button>
             </div>
-            <ul className="list-disc list-inside space-y-1.5 text-xs text-red-600 dark:text-red-300 max-h-48 overflow-y-auto pl-1 font-medium">
+            <ul className="list-disc list-inside space-y-1.5 text-xs text-[#991B1B] max-h-48 overflow-y-auto pl-1 font-medium">
               {importBannerErrors.map((err: string, idx: number) => (
                 <li key={idx} className="leading-relaxed">
                   {err}
@@ -561,35 +561,35 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
         )}
 
         {/* Filter Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           {/* Search by Name, Mobile or Email */}
           <div className="sm:col-span-8 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#a29bc2]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7A8C]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search patients by name, mobile number, or email..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white placeholder:text-[#a29bc2] focus:outline-none focus:border-[#7c3aed] transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 rounded-[10px] bg-[#F6F9FC] border border-[#E3E8EE] text-xs sm:text-sm text-[#0A2540] placeholder:text-[#6B7A8C] focus:outline-none focus:border-[#5144E0] transition-colors"
             />
           </div>
 
           {/* Date Filter */}
           <div className="sm:col-span-4 relative flex items-center gap-2">
             <div className="relative flex-1">
-              <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#a29bc2]" />
+              <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7A8C]" />
               <input
                 type="date"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed] transition-colors"
+                className="w-full pl-10 pr-4 py-2.5 rounded-[10px] bg-[#F6F9FC] border border-[#E3E8EE] text-xs sm:text-sm text-[#0A2540] focus:outline-none focus:border-[#5144E0] transition-colors"
               />
             </div>
             {dateFilter && (
               <button
                 type="button"
                 onClick={() => setDateFilter("")}
-                className="p-2.5 rounded-xl text-xs text-[#625b7e] hover:text-[#150f26] dark:hover:text-white bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347]"
+                className="p-2.5 rounded-[10px] text-xs text-[#5B6B7F] hover:text-[#0A2540] bg-[#F6F9FC] border border-[#E3E8EE] cursor-pointer"
                 title="Clear date filter"
               >
                 <X className="h-4 w-4" />
@@ -600,20 +600,20 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
 
         {/* Patients Table */}
         {isLoading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#625b7e]">
-            <Loader2 className="h-8 w-8 animate-spin text-[#7c3aed]" />
+          <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#5B6B7F]">
+            <Loader2 className="h-8 w-8 animate-spin text-[#3B30C4]" />
             <span className="text-xs">Loading patient directory...</span>
           </div>
         ) : patients.length === 0 ? (
-          <div className="py-16 text-center border-2 border-dashed border-[#e6e0f5] dark:border-[#2b2347] rounded-2xl p-8 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-950/50 text-[#7c3aed] grid place-items-center mx-auto">
+          <div className="py-16 text-center border-2 border-dashed border-[#E3E8EE] rounded-[12px] p-8 space-y-4">
+            <div className="w-12 h-12 rounded-[12px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center mx-auto">
               <FileSpreadsheet className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+              <h3 className="text-base font-bold text-[#0A2540]">
                 No patient records found
               </h3>
-              <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mt-1 max-w-md mx-auto">
+              <p className="text-xs text-[#5B6B7F] mt-1 max-w-md mx-auto">
                 {searchQuery || dateFilter
                   ? "No patients matched your search filters. Try adjusting the query or clearing the date filter."
                   : "Start by importing an Excel spreadsheet with patients or add one directly using the form."}
@@ -623,10 +623,10 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#fcfaff] dark:bg-white/[0.02] border-b border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] uppercase font-semibold text-[11px] tracking-wider">
+              <thead className="bg-[#F6F9FC] border-b border-[#E3E8EE] text-[#5B6B7F] uppercase font-semibold text-[11px] tracking-wider">
                 <tr>
                   <th className="py-3.5 px-5">Patient Name</th>
-                  <th className="py-3.5 px-4">Mobile Number <span className="text-[#7c3aed]">*</span></th>
+                  <th className="py-3.5 px-4">Mobile Number <span className="text-[#3B30C4]">*</span></th>
                   <th className="py-3.5 px-4">Date</th>
                   <th className="py-3.5 px-4">Email Address (Optional)</th>
                   <th className="py-3.5 px-4">Gender</th>
@@ -634,25 +634,25 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                   {!isOperator && <th className="py-3.5 px-5 text-right">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f0ebfa] dark:divide-[#251e3e]">
+              <tbody className="divide-y divide-[#EEF2F6]">
                 {patients.map((patient) => {
                   const initial = patient.name.charAt(0).toUpperCase() || "P";
                   return (
                     <tr
                       key={patient.id}
-                      className="hover:bg-[#fbf9ff] dark:hover:bg-white/[0.02] transition-colors"
+                      className="hover:bg-[#F6F9FC] transition-colors"
                     >
                       {/* Name & Avatar */}
                       <td className="py-3.5 px-5 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-[#7c3aed] dark:text-purple-300 font-bold grid place-items-center text-xs shrink-0">
+                          <div className="w-8 h-8 rounded-[9px] bg-[#EEF0FF] text-[#3B30C4] font-bold grid place-items-center text-xs shrink-0">
                             {initial}
                           </div>
                           <div>
-                            <div className="font-semibold text-[#150f26] dark:text-white">
+                            <div className="font-semibold text-[#0A2540]">
                               {patient.name}
                             </div>
-                            <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">
+                            <div className="text-[10px] text-[#5B6B7F]">
                               ID: {patient.id.slice(0, 8)}
                             </div>
                           </div>
@@ -661,42 +661,42 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
 
                       {/* Mobile Number (Required) */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-mono font-medium">
-                          <Phone className="h-3 w-3 text-emerald-500" />
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#E3F6EE] text-[#0B6B4A] font-mono font-medium">
+                          <Phone className="h-3 w-3" />
                           <span>{patient.phone}</span>
                         </div>
                       </td>
 
                       {/* Date */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-[#7c3aed] dark:text-purple-300 font-medium">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] font-medium">
                           <Calendar className="h-3 w-3" />
                           <span>{patient.date}</span>
                         </span>
                       </td>
 
                       {/* Email (Optional) */}
-                      <td className="py-3.5 px-4 text-[#625b7e] dark:text-[#a29bc2] whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-[#5B6B7F] whitespace-nowrap">
                         {patient.email ? (
                           <div className="flex items-center gap-1.5">
-                            <Mail className="h-3.5 w-3.5 text-[#7c3aed]" />
+                            <Mail className="h-3.5 w-3.5 text-[#3B30C4]" />
                             <span>{patient.email}</span>
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic">—</span>
+                          <span className="text-[#6B7A8C] italic">—</span>
                         )}
                       </td>
 
                       {/* Gender */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#EEF2F6] text-[#425466]">
                           {patient.gender || "Unspecified"}
                         </span>
                       </td>
 
                       {/* Notes */}
-                      <td className="py-3.5 px-4 max-w-xs truncate text-[#625b7e] dark:text-[#a29bc2]">
-                        {patient.notes || <span className="text-slate-400 italic">—</span>}
+                      <td className="py-3.5 px-4 max-w-xs truncate text-[#5B6B7F]">
+                        {patient.notes || <span className="text-[#6B7A8C] italic">—</span>}
                       </td>
 
                       {/* Actions */}
@@ -707,7 +707,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleInitiateCall(patient)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-[#7c3aed] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-xs font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] hover:bg-[#E0E7FF] text-xs font-semibold transition-colors cursor-pointer"
                               title={`Initiate outbound call to ${patient.name} via Hospital Voice AI`}
                             >
                               <PhoneCall className="h-3.5 w-3.5" />
@@ -716,7 +716,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenEditModal(patient)}
-                              className="p-1.5 rounded-lg text-[#625b7e] hover:text-[#7c3aed] hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors"
+                              className="p-1.5 rounded-[8px] text-[#5B6B7F] hover:text-[#3B30C4] hover:bg-[#EEF0FF] transition-colors cursor-pointer"
                               title="Edit Patient (PATCH)"
                             >
                               <Edit3 className="h-4 w-4" />
@@ -724,7 +724,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleRequestDeletePatient(patient)}
-                              className="p-1.5 rounded-lg text-[#625b7e] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-[8px] text-[#5B6B7F] hover:text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
                               title="Delete Patient Record"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -747,21 +747,21 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
       {showAddModal &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-lg rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-4 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="w-full max-w-lg rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE] dark:border-[#233044]">
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white flex items-center gap-2">
-                    <Plus className="h-4 w-4 text-[#7c3aed]" />
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white flex items-center gap-2">
+                    <Plus className="h-4 w-4 text-[#3B30C4]" />
                     <span>Add New Patient</span>
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                     Create an appointment/intake record. Mobile number is required.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="p-1.5 rounded-xl text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
+                  className="p-1.5 rounded-xl text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -777,7 +777,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
               <form onSubmit={handleCreatePatient} className="mt-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Patient Full Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -786,12 +786,12 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="e.g. Ramesh Kumar"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Mobile Number <span className="text-red-500">* (Digits Only)</span>
                     </label>
                     <input
@@ -802,7 +802,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       onKeyDown={handlePhoneKeyDown}
                       onChange={(e) => handlePhoneChange(e.target.value)}
                       placeholder="e.g. 9876543210 (10-15 digits)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white font-mono focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white font-mono focus:outline-none focus:border-[#5144E0]"
                     />
                     <p className="text-[10px] text-slate-400 mt-0.5">Only numbers allowed. Alphabets are blocked.</p>
                   </div>
@@ -810,7 +810,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Appointment / Intake Date <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -818,12 +818,12 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       required
                       value={formData.date}
                       onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Email Address <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
                     <input
@@ -831,13 +831,13 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       value={formData.email || ""}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="e.g. patient@example.com (optional)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Gender
                   </label>
                   <CustomSelect
@@ -852,7 +852,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Clinical / General Notes
                   </label>
                   <textarea
@@ -860,22 +860,22 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                     value={formData.notes || ""}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     placeholder="e.g. Follow-up for routine blood test, reports pending..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E3E8EE] dark:border-[#233044]">
                   <button
                     type="button"
                     onClick={() => setShowAddModal(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white"
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] disabled:opacity-50"
                   >
                     {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>Save Patient</span>
@@ -894,21 +894,21 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
         editingPatient &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-lg rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-4 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="w-full max-w-lg rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE] dark:border-[#233044]">
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white flex items-center gap-2">
-                    <Edit3 className="h-4 w-4 text-[#7c3aed]" />
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white flex items-center gap-2">
+                    <Edit3 className="h-4 w-4 text-[#3B30C4]" />
                     <span>Edit Patient Details (PATCH)</span>
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                     Partially update details for {editingPatient.name}.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
-                  className="p-1.5 rounded-xl text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
+                  className="p-1.5 rounded-xl text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -924,7 +924,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
               <form onSubmit={handlePatchPatient} className="mt-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Patient Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -932,12 +932,12 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       required
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Mobile Number <span className="text-red-500">* (Digits Only)</span>
                     </label>
                     <input
@@ -947,7 +947,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       value={formData.phone}
                       onKeyDown={handlePhoneKeyDown}
                       onChange={(e) => handlePhoneChange(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white font-mono focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white font-mono focus:outline-none focus:border-[#5144E0]"
                     />
                     <p className="text-[10px] text-slate-400 mt-0.5">Only numbers allowed. Alphabets are blocked.</p>
                   </div>
@@ -955,7 +955,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Date <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -963,12 +963,12 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       required
                       value={formData.date}
                       onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Email Address <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
                     <input
@@ -976,13 +976,13 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       value={formData.email || ""}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="e.g. patient@example.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Gender
                   </label>
                   <CustomSelect
@@ -997,29 +997,29 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Notes
                   </label>
                   <textarea
                     rows={3}
                     value={formData.notes || ""}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E3E8EE] dark:border-[#233044]">
                   <button
                     type="button"
                     onClick={() => setShowEditModal(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white"
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] disabled:opacity-50"
                   >
                     {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>Save Changes (PATCH)</span>
@@ -1037,17 +1037,17 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
       {showImportModal &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-lg rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between pb-4 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="w-full max-w-lg rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE] dark:border-[#233044]">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-[#7c3aed] grid place-items-center">
+                  <div className="w-8 h-8 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/70 text-[#3B30C4] grid place-items-center">
                     <Upload className="h-4 w-4" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+                    <h3 className="text-base font-bold text-[#0A2540] dark:text-white">
                       Bulk Import Patients from Excel
                     </h3>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                    <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                       Upload an .xlsx or .csv spreadsheet to populate the patients table.
                     </p>
                   </div>
@@ -1055,15 +1055,15 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowImportModal(false)}
-                  className="p-1.5 rounded-xl text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
+                  className="p-1.5 rounded-xl text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
               {/* Instruction Box */}
-              <div className="mt-4 p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/30 text-xs space-y-2">
-                <div className="font-semibold text-[#7c3aed] dark:text-purple-300 flex items-center justify-between flex-wrap gap-2">
+              <div className="mt-4 p-3.5 rounded-[12px] bg-[#EEF0FF] dark:bg-purple-950/30 border border-[#E3E8EE] dark:border-purple-900/30 text-xs space-y-2">
+                <div className="font-semibold text-[#3B30C4] dark:text-purple-300 flex items-center justify-between flex-wrap gap-2">
                   <span className="flex items-center gap-1.5">
                     <Info className="h-3.5 w-3.5" />
                     <span>Spreadsheet Requirements:</span>
@@ -1072,7 +1072,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDownloadSample("xlsx")}
-                      className="underline hover:text-purple-800 text-[11px] font-bold"
+                      className="underline hover:text-[#3B30C4] text-[11px] font-bold"
                     >
                       Download .xlsx
                     </button>
@@ -1080,14 +1080,14 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDownloadSample("csv")}
-                      className="underline hover:text-purple-800 text-[11px] font-bold"
+                      className="underline hover:text-[#3B30C4] text-[11px] font-bold"
                     >
                       Download .csv
                     </button>
                   </div>
                 </div>
-                <p className="text-[#625b7e] dark:text-[#a29bc2] leading-relaxed text-[11px]">
-                  Required headers: <code className="font-mono font-bold text-[#150f26] dark:text-white">name</code>, <code className="font-mono font-bold text-[#150f26] dark:text-white">phone</code> (10-15 digits only), and <code className="font-mono font-bold text-[#150f26] dark:text-white">date</code> (YYYY-MM-DD). Optional columns: <code className="font-mono text-slate-500">email</code>, <code className="font-mono text-slate-500">gender</code>, <code className="font-mono text-slate-500">notes</code>.
+                <p className="text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed text-[11px]">
+                  Required headers: <code className="font-mono font-bold text-[#0A2540] dark:text-white">name</code>, <code className="font-mono font-bold text-[#0A2540] dark:text-white">phone</code> (10-15 digits only), and <code className="font-mono font-bold text-[#0A2540] dark:text-white">date</code> (YYYY-MM-DD). Optional columns: <code className="font-mono text-slate-500">email</code>, <code className="font-mono text-slate-500">gender</code>, <code className="font-mono text-slate-500">notes</code>.
                 </p>
               </div>
 
@@ -1107,29 +1107,29 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                 />
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                  className={`border-2 border-dashed rounded-[12px] p-6 text-center cursor-pointer transition-all ${
                     importFile
                       ? "border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/20"
-                      : "border-[#e6e0f5] dark:border-[#2b2347] hover:border-[#7c3aed] bg-[#fcfaff] dark:bg-white/[0.02]"
+                      : "border-[#E3E8EE] dark:border-[#233044] hover:border-[#5144E0] bg-[#FBFAFF] dark:bg-white/[0.02]"
                   }`}
                 >
                   {importFile ? (
                     <div className="flex flex-col items-center gap-2">
                       <CheckCircle2 className="h-8 w-8 text-emerald-500" />
-                      <div className="text-xs font-semibold text-[#150f26] dark:text-white">
+                      <div className="text-xs font-semibold text-[#0A2540] dark:text-white">
                         {importFile.name}
                       </div>
-                      <div className="text-[11px] text-[#625b7e]">
+                      <div className="text-[11px] text-[#5B6B7F]">
                         {(importFile.size / 1024).toFixed(1)} KB • Click to choose another file
                       </div>
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-2">
-                      <Upload className="h-8 w-8 text-[#7c3aed]" />
-                      <div className="text-xs font-semibold text-[#150f26] dark:text-white">
+                      <Upload className="h-8 w-8 text-[#3B30C4]" />
+                      <div className="text-xs font-semibold text-[#0A2540] dark:text-white">
                         Click to browse or drag & drop spreadsheet
                       </div>
-                      <div className="text-[11px] text-[#a29bc2]">
+                      <div className="text-[11px] text-[#6B7A8C]">
                         Supports Excel (.xlsx) and CSV (.csv) up to 5MB
                       </div>
                     </div>
@@ -1176,7 +1176,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
               )}
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 mt-4 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+              <div className="flex items-center justify-end gap-3 pt-4 mt-4 border-t border-[#E3E8EE] dark:border-[#233044]">
                 {importResult ? (
                   <button
                     type="button"
@@ -1185,7 +1185,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       setImportFile(null);
                       setImportResult(null);
                     }}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] cursor-pointer"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>OK / Done</span>
@@ -1195,7 +1195,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowImportModal(false)}
-                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white"
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white"
                     >
                       Cancel
                     </button>
@@ -1203,7 +1203,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       type="button"
                       onClick={handleImportSubmit}
                       disabled={!importFile || isImporting}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] disabled:opacity-50 cursor-pointer"
                     >
                       {isImporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <span>{isImporting ? "Processing..." : "Start Import"}</span>
@@ -1222,39 +1222,39 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
       {patientToDelete &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-md rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative space-y-4">
+            <div className="w-full max-w-md rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/70 text-red-500 grid place-items-center shrink-0">
+                <div className="w-10 h-10 rounded-[12px] bg-red-100 dark:bg-red-950/70 text-red-500 grid place-items-center shrink-0">
                   <Trash2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white">
                     Remove Patient Record
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                     Are you sure you want to permanently delete this patient record? This action cannot be undone.
                   </p>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs space-y-1">
-                <div className="font-semibold text-[#150f26] dark:text-white">
+              <div className="p-3.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs space-y-1">
+                <div className="font-semibold text-[#0A2540] dark:text-white">
                   {patientToDelete.name}
                 </div>
-                <div className="text-[#625b7e] dark:text-[#a29bc2]">
+                <div className="text-[#5B6B7F] dark:text-[#6B7A8C]">
                   Mobile: {patientToDelete.phone} {patientToDelete.email ? `• ${patientToDelete.email}` : ""}
                 </div>
-                <div className="text-[11px] text-[#a29bc2]">
+                <div className="text-[11px] text-[#6B7A8C]">
                   Date: {patientToDelete.date} • Gender: {patientToDelete.gender || "Not specified"}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E3E8EE] dark:border-[#233044]">
                 <button
                   type="button"
                   onClick={() => setPatientToDelete(null)}
                   disabled={isDeletingPatient}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1287,16 +1287,16 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
       {showMissingPhoneModal &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-md rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative space-y-4">
+            <div className="w-full max-w-md rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 grid place-items-center shrink-0">
+                <div className="w-12 h-12 rounded-[12px] bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 grid place-items-center shrink-0">
                   <ShieldAlert className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white">
                     Hospital Phone Number Required
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                     Caller ID Missing in Hospital Profile
                   </p>
                 </div>
@@ -1312,11 +1312,11 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E3E8EE] dark:border-[#233044]">
                 <button
                   type="button"
                   onClick={() => setShowMissingPhoneModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white transition-colors cursor-pointer"
                 >
                   Dismiss
                 </button>
@@ -1328,7 +1328,7 @@ export const PatientsTab: React.FC<PatientsTabProps> = ({
                       onNavigateToProfile();
                     }
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#7c3aed] hover:bg-[#6d28d9] text-white shadow-md shadow-purple-600/30 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#5144E0] hover:bg-[#5144E0] text-white shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] transition-all cursor-pointer"
                 >
                   <Phone className="h-4 w-4" />
                   <span>Configure in Hospital Profile</span>

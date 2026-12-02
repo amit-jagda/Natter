@@ -144,7 +144,7 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: Optional[str] = None
     GOOGLE_OAUTH_REDIRECT_URI: str = "http://localhost:3000/hospital?tab=connectors"
 
-    # External Connectors Configurations (Calendar, Sheets, Radicale)
+    # External Connectors Configurations (Google Calendar & Google Sheets)
     GOOGLE_CALENDAR_ID: Optional[str] = None
     GOOGLE_SERVICE_ACCOUNT_EMAIL: Optional[str] = None
     GOOGLE_SERVICE_ACCOUNT_KEY: Optional[str] = None
@@ -152,12 +152,6 @@ class Settings(BaseSettings):
     GOOGLE_SHEETS_SPREADSHEET_ID: Optional[str] = None
     GOOGLE_SHEETS_TAB_NAME: str = "OPD_Appointments_2026"
     GOOGLE_SHEETS_WEBHOOK_URL: Optional[str] = None
-
-    RADICALE_SERVER_URL: str = "http://localhost:5232"
-    RADICALE_USERNAME: Optional[str] = None
-    RADICALE_PASSWORD: Optional[str] = None
-    RADICALE_CALENDAR_PATH: str = "/hospital_admin/doctor_appointments/"
-    RADICALE_IGNORE_SSL: bool = True
 
     # Email & SMTP Settings
     SMTP_HOST: Optional[str] = None

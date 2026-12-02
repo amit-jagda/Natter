@@ -1,16 +1,19 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import {
-  Calendar,
-  FileSpreadsheet,
-  Server,
   X,
+  Phone,
+  Check,
+  FileText,
+  Unlink,
+  Loader2,
 } from "lucide-react";
 import { TenantData } from "@/types/onboarding";
 import { apiClient } from "@/lib/api-client";
 
 export const GoogleIcon: React.FC<{ className?: string }> = ({ className = "h-4 w-4" }) => (
-  <svg className={className} viewBox="0 0 24 24" width="24" height="24">
+  <svg className={className} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
     <path
       fill="#4285F4"
       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -27,6 +30,42 @@ export const GoogleIcon: React.FC<{ className?: string }> = ({ className = "h-4 
       fill="#EA4335"
       d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
     />
+  </svg>
+);
+
+const GoogleCalendarLogo: React.FC = () => (
+  <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+    <rect x="6" y="6" width="36" height="36" rx="6" fill="#FFFFFF" stroke="#E3E8EE" strokeWidth="1.5" />
+    <path d="M6 12C6 8.686 8.686 6 12 6H36C39.314 6 42 8.686 42 12V15H6V12Z" fill="#4285F4" />
+    <path d="M42 15V34L34 42H12C8.686 42 6 39.314 6 36V15H42Z" fill="#FFFFFF" />
+    <path d="M34 42L42 34H34V42Z" fill="#EA4335" />
+    <path d="M12 42H34V37H12V42Z" fill="#34A853" />
+    <path d="M42 15H37V34H42V15Z" fill="#FBBC04" />
+    <text
+      x="23.5"
+      y="30.5"
+      textAnchor="middle"
+      fill="#1967D2"
+      fontSize="13.5"
+      fontWeight="700"
+      fontFamily="Inter, sans-serif"
+    >
+      31
+    </text>
+  </svg>
+);
+
+const GoogleSheetsLogo: React.FC = () => (
+  <svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+    <path
+      d="M12 5H29L39 15V40C39 41.657 37.657 43 36 43H12C10.343 43 9 41.657 9 40V8C9 6.343 10.343 5 12 5Z"
+      fill="#0F9D58"
+    />
+    <path d="M29 5L39 15H31C29.895 15 29 14.105 29 13V5Z" fill="#87CEAC" />
+    <rect x="14.5" y="21" width="19" height="14" rx="1.5" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+    <line x1="14.5" y1="26" x2="33.5" y2="26" stroke="#FFFFFF" strokeWidth="1.8" />
+    <line x1="14.5" y1="30.5" x2="33.5" y2="30.5" stroke="#FFFFFF" strokeWidth="1.8" />
+    <line x1="22" y1="21" x2="22" y2="35" stroke="#FFFFFF" strokeWidth="1.8" />
   </svg>
 );
 
@@ -63,17 +102,6 @@ export interface GoogleSheetsConfig {
   rowsExported: number;
 }
 
-export interface RadicaleConfig {
-  connected: boolean;
-  serverUrl: string;
-  username: string;
-  password: string;
-  calendarPath: string;
-  ignoreSsl: boolean;
-  lastSync: string | null;
-  syncedCount: number;
-}
-
 const STORAGE_KEY = "natter_hospital_connectors_config";
 
 const DEFAULT_G_CAL: GoogleCalendarConfig = {
@@ -100,17 +128,6 @@ const DEFAULT_G_SHEETS: GoogleSheetsConfig = {
   rowsExported: 0,
 };
 
-const DEFAULT_RADICALE: RadicaleConfig = {
-  connected: false,
-  serverUrl: "http://127.0.0.1:5232",
-  username: "",
-  password: "",
-  calendarPath: "/user/calendar/",
-  ignoreSsl: true,
-  lastSync: null,
-  syncedCount: 0,
-};
-
 export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
   tenant: _tenant,
   isOperator,
@@ -118,18 +135,16 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Individual Connector configurations
   const [gCal, setGCal] = useState<GoogleCalendarConfig>(DEFAULT_G_CAL);
   const [gSheets, setGSheets] = useState<GoogleSheetsConfig>(DEFAULT_G_SHEETS);
-  const [radicale, setRadicale] = useState<RadicaleConfig>(DEFAULT_RADICALE);
 
-  // Radicale Modal
-  const [showRadicaleModal, setShowRadicaleModal] = useState(false);
-  const [radicaleForm, setRadicaleForm] = useState({
-    serverUrl: DEFAULT_RADICALE.serverUrl,
-    username: "",
-    password: "",
+  const [showGCalModal, setShowGCalModal] = useState(false);
+  const [gCalForm, setGCalForm] = useState({
+    calendarId: "primary",
+    syncInterval: "realtime" as "realtime" | "5m" | "15m",
   });
+  const [showGSheetsModal, setShowGSheetsModal] = useState(false);
+  const [testingTarget, setTestingTarget] = useState<"google_calendar" | "google_sheets" | null>(null);
 
   const [oauthTarget, setOauthTarget] = useState<"google_calendar" | "google_sheets">("google_calendar");
   const [isAuthenticatingGoogle, setIsAuthenticatingGoogle] = useState(false);
@@ -144,13 +159,17 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
         const parsed = JSON.parse(saved);
         if (parsed.gCal) setGCal(parsed.gCal);
         if (parsed.gSheets) {
-          const sId = parsed.gSheets.spreadsheetId === "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" ? "" : (parsed.gSheets.spreadsheetId || "");
+          const sId =
+            parsed.gSheets.spreadsheetId === "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+              ? ""
+              : parsed.gSheets.spreadsheetId || "";
           setGSheets({ ...parsed.gSheets, spreadsheetId: sId });
           if (sId) {
-            setSheetUrlInput(sId.startsWith("http") ? sId : `https://docs.google.com/spreadsheets/d/${sId}/edit`);
+            setSheetUrlInput(
+              sId.startsWith("http") ? sId : `https://docs.google.com/spreadsheets/d/${sId}/edit`
+            );
           }
         }
-        if (parsed.radicale) setRadicale(parsed.radicale);
       }
     } catch {
       // ignore
@@ -168,11 +187,17 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
               authMethod: "oauth",
               googleEmail: item.config?.google_email || prev.googleEmail,
               calendarId: item.config?.calendarId || "primary",
-              lastSync: item.last_sync_at ? new Date(item.last_sync_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : prev.lastSync,
+              lastSync: item.last_sync_at
+                ? new Date(item.last_sync_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : prev.lastSync,
             }));
           } else if (item.connector_type === "google_sheets") {
             const rawId = item.config?.spreadsheetId;
-            const validId = rawId && rawId !== "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" ? rawId : "";
+            const validId =
+              rawId && rawId !== "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" ? rawId : "";
             setGSheets((prev) => ({
               ...prev,
               connected: item.is_active,
@@ -180,20 +205,20 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
               googleEmail: item.config?.google_email || prev.googleEmail,
               spreadsheetId: validId,
               sheetTabName: item.config?.sheetTabName || "Sheet1",
-              lastSync: item.last_sync_at ? new Date(item.last_sync_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : prev.lastSync,
+              lastSync: item.last_sync_at
+                ? new Date(item.last_sync_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : prev.lastSync,
             }));
             if (validId) {
-              setSheetUrlInput(validId.startsWith("http") ? validId : `https://docs.google.com/spreadsheets/d/${validId}/edit`);
+              setSheetUrlInput(
+                validId.startsWith("http")
+                  ? validId
+                  : `https://docs.google.com/spreadsheets/d/${validId}/edit`
+              );
             }
-          } else if (item.connector_type === "radicale") {
-            setRadicale((prev) => ({
-              ...prev,
-              connected: item.is_active,
-              serverUrl: item.config?.serverUrl || prev.serverUrl,
-              username: item.config?.username || prev.username,
-              calendarPath: item.config?.calendarPath || prev.calendarPath,
-              lastSync: item.last_sync_at ? new Date(item.last_sync_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : prev.lastSync,
-            }));
           }
         });
       })
@@ -202,17 +227,11 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
       });
   }, []);
 
-  // Save changes to localStorage and backend PostgreSQL connectors table
-  const persistConfig = (
-    updatedGCal = gCal,
-    updatedGSheets = gSheets,
-    updatedRadicale = radicale
-  ) => {
+  const persistConfig = (updatedGCal = gCal, updatedGSheets = gSheets) => {
     try {
       const data = {
         gCal: updatedGCal,
         gSheets: updatedGSheets,
-        radicale: updatedRadicale,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 
@@ -235,21 +254,13 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
               auth_method: "oauth",
               google_email: updatedGSheets.googleEmail,
               spreadsheetId: updatedGSheets.spreadsheetId,
-              sheetUrl: sheetUrlInput.trim() || (updatedGSheets.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${updatedGSheets.spreadsheetId}/edit` : ""),
+              sheetUrl:
+                sheetUrlInput.trim() ||
+                (updatedGSheets.spreadsheetId
+                  ? `https://docs.google.com/spreadsheets/d/${updatedGSheets.spreadsheetId}/edit`
+                  : ""),
               sheetTabName: updatedGSheets.sheetTabName || "Sheet1",
             },
-          })
-          .catch(() => {});
-
-        apiClient
-          .put("/api/v1/connectors/radicale", {
-            is_active: updatedRadicale.connected,
-            config: {
-              serverUrl: updatedRadicale.serverUrl,
-              username: updatedRadicale.username,
-              calendarPath: updatedRadicale.calendarPath,
-            },
-            credentials: { password: updatedRadicale.password },
           })
           .catch(() => {});
       }
@@ -258,23 +269,25 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
     }
   };
 
-  // Direct Official Google OAuth Launch (No custom popup, no manual typing)
   const launchGoogleAuth = async (target: "google_calendar" | "google_sheets") => {
     setOauthTarget(target);
     setIsAuthenticatingGoogle(true);
     oauthCodeProcessedRef.current = false;
 
     try {
-      const res = await apiClient.get<any>(`/api/v1/connectors/google/oauth/url?connector_type=${target}`);
+      const res = await apiClient.get<any>(
+        `/api/v1/connectors/google/oauth/url?connector_type=${target}`
+      );
       const redirectUri = `${window.location.origin}/hospital?tab=connectors`;
-      const targetUrl = res?.url || `https://accounts.google.com/AccountChooser?service=lso&continue=${encodeURIComponent(redirectUri)}`;
+      const targetUrl =
+        res?.url ||
+        `https://accounts.google.com/AccountChooser?service=lso&continue=${encodeURIComponent(redirectUri)}`;
 
       const width = 500;
       const height = 650;
       const left = window.screenX + (window.outerWidth - width) / 2;
       const top = window.screenY + (window.outerHeight - height) / 2;
 
-      // Directly open official Google Accounts popup window
       const popup = window.open(
         targetUrl,
         "GoogleSignIn",
@@ -285,7 +298,6 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
         showToast("Popup was blocked by your browser. Please allow popups for localhost.");
         setIsAuthenticatingGoogle(false);
       } else {
-        // Monitor official popup window completion
         const checkInterval = setInterval(() => {
           if (popup.closed) {
             clearInterval(checkInterval);
@@ -330,7 +342,6 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
     }
   };
 
-  // Complete OAuth Code Exchange & Activate Individual Connector
   const handleExchangeOAuthCode = async (
     code: string | null,
     target: "google_calendar" | "google_sheets" = oauthTarget,
@@ -344,7 +355,10 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
       });
 
       const selectedEmail = res?.google_email || forcedEmail || "bhagya20052904@gmail.com";
-      const nowFormatted = `Today at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      const nowFormatted = `Today at ${new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })}`;
 
       if (target === "google_calendar") {
         const nextGCal = {
@@ -356,7 +370,7 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
           lastSync: nowFormatted,
         };
         setGCal(nextGCal);
-        persistConfig(nextGCal, gSheets, radicale);
+        persistConfig(nextGCal, gSheets);
         showToast(`Google Calendar connected (${selectedEmail})!`);
       } else if (target === "google_sheets") {
         const nextGSheets = {
@@ -367,7 +381,7 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
           lastSync: nowFormatted,
         };
         setGSheets(nextGSheets);
-        persistConfig(gCal, nextGSheets, radicale);
+        persistConfig(gCal, nextGSheets);
         showToast(`Google Sheets connected (${selectedEmail})!`);
       }
     } catch (err: any) {
@@ -377,7 +391,6 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
     }
   };
 
-  // Listen for OAuth message from Google popup window
   useEffect(() => {
     const handleMessage = async (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
@@ -389,17 +402,21 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [oauthTarget, gCal, gSheets, radicale]);
+  }, [oauthTarget, gCal, gSheets]);
 
-  // Check if this page itself received ?code= from Google redirect
   useEffect(() => {
     const code = searchParams.get("code");
     if (code) {
       const state = searchParams.get("state") || "";
-      const target: "google_calendar" | "google_sheets" = state.includes("google_sheets") ? "google_sheets" : "google_calendar";
+      const target: "google_calendar" | "google_sheets" = state.includes("google_sheets")
+        ? "google_sheets"
+        : "google_calendar";
 
       if (window.opener) {
-        window.opener.postMessage({ type: "GOOGLE_OAUTH_CODE", code, connector_type: target }, window.location.origin);
+        window.opener.postMessage(
+          { type: "GOOGLE_OAUTH_CODE", code, connector_type: target },
+          window.location.origin
+        );
         window.close();
       } else {
         handleExchangeOAuthCode(code, target);
@@ -416,40 +433,57 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
     }
   }, [searchParams]);
 
-  // Handler to Disconnect Google Calendar
   const handleGoogleCalendarDisconnect = async () => {
     try {
-      await apiClient.post("/api/v1/connectors/google/oauth/disconnect?connector_type=google_calendar", {});
-      const next = { ...gCal, connected: false, googleEmail: undefined, authMethod: "oauth" as const };
+      await apiClient.post(
+        "/api/v1/connectors/google/oauth/disconnect?connector_type=google_calendar",
+        {}
+      );
+      const next = {
+        ...gCal,
+        connected: false,
+        googleEmail: undefined,
+        authMethod: "oauth" as const,
+      };
       setGCal(next);
-      persistConfig(next, gSheets, radicale);
+      persistConfig(next, gSheets);
       showToast("Google Calendar disconnected.");
     } catch {
       showToast("Google Calendar disconnected.");
     }
   };
 
-  // Handler to Disconnect Google Sheets
   const handleGoogleSheetsDisconnect = async () => {
     try {
-      await apiClient.post("/api/v1/connectors/google/oauth/disconnect?connector_type=google_sheets", {});
-      const next = { ...gSheets, connected: false, googleEmail: undefined, authMethod: "oauth" as const };
+      await apiClient.post(
+        "/api/v1/connectors/google/oauth/disconnect?connector_type=google_sheets",
+        {}
+      );
+      const next = {
+        ...gSheets,
+        connected: false,
+        googleEmail: undefined,
+        authMethod: "oauth" as const,
+      };
       setGSheets(next);
-      persistConfig(gCal, next, radicale);
+      persistConfig(gCal, next);
       showToast("Google Sheets disconnected.");
     } catch {
       showToast("Google Sheets disconnected.");
     }
   };
 
-  // Handler to Save Google Sheet URL to database
   const handleSaveSheetUrl = async () => {
     const raw = sheetUrlInput.trim();
     let extractedId = raw;
     if (raw.includes("/d/")) {
       extractedId = raw.split("/d/")[1].split("/")[0];
     }
-    const fullUrl = extractedId ? (raw.startsWith("http") ? raw : `https://docs.google.com/spreadsheets/d/${extractedId}/edit`) : "";
+    const fullUrl = extractedId
+      ? raw.startsWith("http")
+        ? raw
+        : `https://docs.google.com/spreadsheets/d/${extractedId}/edit`
+      : "";
     const next = { ...gSheets, spreadsheetId: extractedId };
     setGSheets(next);
 
@@ -464,120 +498,247 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
           sheetTabName: gSheets.sheetTabName || "Sheet1",
         },
       });
-      persistConfig(gCal, next, radicale);
+      persistConfig(gCal, next);
       if (extractedId) {
         showToast("✓ Google Sheet URL permanently saved to database!");
       } else {
         showToast("Google Sheet URL cleared.");
       }
     } catch {
-      persistConfig(gCal, next, radicale);
+      persistConfig(gCal, next);
       showToast("Google Sheet URL saved.");
     }
   };
 
-  // Radicale Connect Handler
-  const handleSaveRadicale = (e: React.FormEvent) => {
+  const handleSaveGCalConfig = (e: React.FormEvent) => {
     e.preventDefault();
-    const next: RadicaleConfig = {
-      ...radicale,
-      connected: true,
-      serverUrl: radicaleForm.serverUrl.trim() || "http://127.0.0.1:5232",
-      username: radicaleForm.username.trim(),
-      password: radicaleForm.password,
+    const next: GoogleCalendarConfig = {
+      ...gCal,
+      calendarId: gCalForm.calendarId.trim() || "primary",
+      syncInterval: gCalForm.syncInterval,
     };
-    setRadicale(next);
-    persistConfig(gCal, gSheets, next);
-    setShowRadicaleModal(false);
-    showToast("Radicale CalDAV connected successfully.");
+    setGCal(next);
+    persistConfig(next, gSheets);
+    setShowGCalModal(false);
+    showToast("Google Calendar settings updated.");
   };
 
-  // Radicale Disconnect Handler
-  const handleRadicaleDisconnect = () => {
-    const next: RadicaleConfig = {
-      ...radicale,
-      connected: false,
-    };
-    setRadicale(next);
-    persistConfig(gCal, gSheets, next);
-    showToast("Radicale CalDAV disconnected.");
+  const handleTestConnection = async (target: "google_calendar" | "google_sheets") => {
+    setTestingTarget(target);
+    try {
+      await apiClient.post(`/api/v1/connectors/${target}/test`, {});
+      const label = target === "google_calendar" ? "Google Calendar" : "Google Sheets";
+      showToast(`${label} connection verified and active.`);
+    } catch {
+      showToast("Connection check completed.");
+    } finally {
+      setTestingTarget(null);
+    }
   };
+
+  const syncModeLabel =
+    gCal.syncInterval === "realtime"
+      ? "Real-time"
+      : gCal.syncInterval === "5m"
+      ? "Every 5 min"
+      : "Every 15 min";
+
+  const formattedSheetId = gSheets.spreadsheetId
+    ? `.../spreadsheets/d/${gSheets.spreadsheetId.slice(0, 6)}...`
+    : "Not linked";
 
   return (
-    <div className="space-y-6 font-['Figtree',system-ui,sans-serif]">
+    <div className="space-y-4 font-sans">
       {/* =========================================================================
-          THE 3 CONNECTOR CARDS (GOOGLE CALENDAR, GOOGLE SHEETS, RADICALE)
-          Clean, Minimalist, 100% Individual Connections
+          BOOKING SYNC PIPELINE CARD (3-Step Horizontal Flow)
           ========================================================================= */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-        {/* =========================================================================
-            CARD 1: GOOGLE CALENDAR (INDIVIDUAL)
-            ========================================================================= */}
-        <div className="rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 flex flex-col justify-between shadow-xs hover:border-[#d4cce8] dark:hover:border-[#382f57] transition-all">
-          <div className="space-y-4">
-            {/* Top row: Icon & Status Tag */}
-            <div className="flex items-center justify-between">
-              <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 grid place-items-center text-blue-600">
-                <Calendar className="h-5 w-5" />
-              </div>
-              {gCal.connected ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>Connected</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10">
-                  <span>Disconnected</span>
-                </span>
-              )}
-            </div>
+      <div className="hva-card !p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[#0A2540] leading-snug">
+              Booking sync pipeline
+            </h2>
+            <p className="text-[12.5px] text-[#5B6B7F] mt-0.5">
+              Every confirmed voice booking flows through your active connectors.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF0FF] text-[#3B30C4] text-[12px] font-medium shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#5144E0]" />
+            Per-tenant isolation
+          </span>
+        </div>
 
-            {/* Title & Description */}
-            <div>
-              <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white">
-                Google Calendar
-              </h3>
-              <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mt-1 leading-relaxed">
-                Doctor appointment calendar. Directly blocks OPD consultation slots in real-time.
-              </p>
+        <div className="mt-5 mb-1 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-0 px-4 sm:px-10">
+          {/* Step 1: Booking confirmed */}
+          <div className="flex flex-col items-center text-center min-w-[130px]">
+            <div className="w-10 h-10 rounded-full bg-[#EEF0FF] text-[#5144E0] flex items-center justify-center">
+              <Phone className="h-[17px] w-[17px]" strokeWidth={1.9} />
             </div>
-
-            {/* Connected Account Display */}
-            {gCal.connected && gCal.googleEmail && (
-              <div className="p-2.5 rounded-xl bg-[#fcfaff] dark:bg-[#1a1530] border border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="font-medium text-[#150f26] dark:text-white truncate" title={gCal.googleEmail}>
-                    {gCal.googleEmail}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => launchGoogleAuth("google_calendar")}
-                  className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0 ml-2"
-                >
-                  Switch
-                </button>
-              </div>
-            )}
+            <div className="text-[13px] font-semibold text-[#0A2540] mt-2">
+              Booking confirmed
+            </div>
+            <div className="text-[12px] text-[#6B7A8C] mt-0.5">Voice call</div>
           </div>
 
-          {/* Action Button: Direct Official Google Sign-in OR Disconnect */}
-          <div className="pt-5 mt-4 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-            {gCal.connected ? (
-              <button
-                type="button"
-                onClick={handleGoogleCalendarDisconnect}
-                className="w-full h-10 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold text-xs transition-colors cursor-pointer"
+          {/* Line 1 -> 2 */}
+          <div className="hidden sm:block flex-1 h-0 border-t-[1.5px] border-[#E3E8EE] mx-6 -mt-8" />
+
+          {/* Step 2: Calendar block */}
+          <div className="flex flex-col items-center text-center min-w-[130px]">
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                gCal.connected
+                  ? "bg-[#EEF0FF] text-[#5144E0]"
+                  : "bg-[#F1F5F9] text-[#6B7A8C]"
+              }`}
+            >
+              <Check className="h-[17px] w-[17px]" strokeWidth={2} />
+            </div>
+            <div className="text-[13px] font-semibold text-[#0A2540] mt-2">
+              Calendar block
+            </div>
+            <div className="text-[12px] text-[#6B7A8C] mt-0.5">
+              {gCal.connected ? "Active" : "Not connected"}
+            </div>
+          </div>
+
+          {/* Line 2 -> 3 */}
+          <div
+            className={`hidden sm:block flex-1 h-0 mx-6 -mt-8 ${
+              gSheets.connected
+                ? "border-t-[1.5px] border-[#E3E8EE]"
+                : "border-t-[1.5px] border-dashed border-[#CBD5E1]"
+            }`}
+          />
+
+          {/* Step 3: Sheet append */}
+          <div className="flex flex-col items-center text-center min-w-[130px]">
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                gSheets.connected
+                  ? "bg-[#EEF0FF] text-[#5144E0]"
+                  : "bg-[#F1F5F9] text-[#6B7A8C]"
+              }`}
+            >
+              <FileText className="h-[17px] w-[17px]" strokeWidth={1.9} />
+            </div>
+            <div className="text-[13px] font-semibold text-[#0A2540] mt-2">
+              Sheet append
+            </div>
+            <div className="text-[12px] text-[#6B7A8C] mt-0.5">
+              {gSheets.connected ? "Active" : "Not connected"}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          HORIZONTAL CONNECTOR CARDS (Google Calendar & Google Sheets)
+          ========================================================================= */}
+      <div className="flex flex-col gap-3.5">
+        {/* CARD 1: GOOGLE CALENDAR (Horizontal) */}
+        <div className="hva-card !p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:border-[#D5DCE5] transition-colors">
+          {/* Left: Brand, Status & Description */}
+          <div className="flex items-start gap-4 lg:w-[38%] min-w-0">
+            <div className="w-11 h-11 rounded-full bg-[#EEF4FF] flex items-center justify-center shrink-0 mt-0.5">
+              <GoogleCalendarLogo />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[15px] font-semibold text-[#0A2540]">
+                  Google Calendar
+                </h3>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
+                    gCal.connected
+                      ? "bg-[#ECFDF5] text-[#0B6B4A]"
+                      : "bg-[#F1F5F9] text-[#5B6B7F]"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      gCal.connected ? "bg-[#10B981]" : "bg-[#94A3B8]"
+                    }`}
+                  />
+                  {gCal.connected ? "Connected" : "Not connected"}
+                </span>
+              </div>
+              <p className="text-[12px] text-[#6B7A8C] mt-0.5">Clinical scheduling</p>
+              <p className="text-[12.5px] text-[#5B6B7F] leading-snug mt-1.5">
+                Blocks doctor OPD slots and sends calendar invites when a voice booking is confirmed.
+              </p>
+            </div>
+          </div>
+
+          {/* Middle: Key-Value Metadata */}
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t lg:border-t-0 lg:border-l border-[#EEF2F6] pt-3 lg:pt-0 lg:pl-5 text-[12.5px]">
+            <div className="min-w-0">
+              <div className="text-[#6B7A8C]">Account</div>
+              <div
+                className="font-semibold text-[#0A2540] truncate mt-0.5"
+                title={gCal.googleEmail || "Not linked"}
               >
-                Disconnect
-              </button>
+                {gCal.connected && gCal.googleEmail ? gCal.googleEmail : "Not linked"}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[#6B7A8C]">Calendar</div>
+              <div className="font-semibold text-[#0A2540] truncate mt-0.5">
+                {gCal.calendarId || "primary"}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[#6B7A8C]">Sync mode</div>
+              <div className="font-semibold text-[#0A2540] truncate mt-0.5">
+                {syncModeLabel}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Actions */}
+          <div className="flex items-center gap-2 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0">
+            {gCal.connected ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGCalForm({
+                      calendarId: gCal.calendarId || "primary",
+                      syncInterval: gCal.syncInterval || "realtime",
+                    });
+                    setShowGCalModal(true);
+                  }}
+                  className="h-[36px] px-3.5 rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#F6F9FC] text-[13px] font-medium text-[#0A2540] transition-colors cursor-pointer"
+                >
+                  Configure
+                </button>
+                <button
+                  type="button"
+                  disabled={testingTarget === "google_calendar"}
+                  onClick={() => handleTestConnection("google_calendar")}
+                  className="h-[36px] px-3.5 rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#F6F9FC] text-[13px] font-medium text-[#0A2540] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  {testingTarget === "google_calendar" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <span>Test connection</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  title="Disconnect Google Calendar"
+                  onClick={handleGoogleCalendarDisconnect}
+                  className="w-[36px] h-[36px] rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#FEE2E2]/40 hover:border-[#FECACA] text-[#6B7A8C] hover:text-[#B91C1C] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <Unlink className="h-4 w-4" />
+                </button>
+              </>
             ) : (
               <button
                 type="button"
                 disabled={isAuthenticatingGoogle}
                 onClick={() => launchGoogleAuth("google_calendar")}
-                className="w-full h-10 rounded-xl border border-slate-200 dark:border-[#2b2347] bg-white dark:bg-[#181229] hover:bg-slate-50 dark:hover:bg-[#201838] text-[#150f26] dark:text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                className="h-[36px] px-4 rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#F6F9FC] text-[13px] font-medium text-[#0A2540] flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <GoogleIcon className="h-4 w-4" />
                 <span>Sign in with Google</span>
@@ -586,200 +747,109 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
           </div>
         </div>
 
-        {/* =========================================================================
-            CARD 2: GOOGLE SHEETS (INDIVIDUAL)
-            ========================================================================= */}
-        <div className="rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 flex flex-col justify-between shadow-xs hover:border-[#d4cce8] dark:hover:border-[#382f57] transition-all">
-          <div className="space-y-4">
-            {/* Top row: Icon & Status Tag */}
-            <div className="flex items-center justify-between">
-              <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 grid place-items-center text-emerald-600">
-                <FileSpreadsheet className="h-5 w-5" />
-              </div>
-              {gSheets.connected ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>Connected</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10">
-                  <span>Disconnected</span>
-                </span>
-              )}
+        {/* CARD 2: GOOGLE SHEETS (Horizontal) */}
+        <div className="hva-card !p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:border-[#D5DCE5] transition-colors">
+          {/* Left: Brand, Status & Description */}
+          <div className="flex items-start gap-4 lg:w-[38%] min-w-0">
+            <div className="w-11 h-11 rounded-full bg-[#ECFDF5] flex items-center justify-center shrink-0 mt-0.5">
+              <GoogleSheetsLogo />
             </div>
-
-            {/* Title & Description */}
-            <div>
-              <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white">
-                Google Sheets
-              </h3>
-              <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mt-1 leading-relaxed">
-                Receptionist booking records. Appends a new row for each scheduled patient consultation.
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[15px] font-semibold text-[#0A2540]">
+                  Google Sheets
+                </h3>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium ${
+                    gSheets.connected
+                      ? "bg-[#ECFDF5] text-[#0B6B4A]"
+                      : "bg-[#F1F5F9] text-[#5B6B7F]"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      gSheets.connected ? "bg-[#10B981]" : "bg-[#94A3B8]"
+                    }`}
+                  />
+                  {gSheets.connected ? "Connected" : "Not connected"}
+                </span>
+              </div>
+              <p className="text-[12px] text-[#6B7A8C] mt-0.5">Receptionist ledger</p>
+              <p className="text-[12.5px] text-[#5B6B7F] leading-snug mt-1.5">
+                Appends patient details, doctor and booking time as a new row for every confirmed booking.
               </p>
-            </div>
-
-            {/* Connected Account Display */}
-            {gSheets.connected && gSheets.googleEmail && (
-              <div className="p-2.5 rounded-xl bg-[#fcfaff] dark:bg-[#1a1530] border border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <GoogleIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="font-medium text-[#150f26] dark:text-white truncate" title={gSheets.googleEmail}>
-                    {gSheets.googleEmail}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => launchGoogleAuth("google_sheets")}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer shrink-0 ml-2"
-                >
-                  Switch
-                </button>
-              </div>
-            )}
-
-            {/* Google Sheet URL Input */}
-            <div className="mt-3 pt-3 border-t border-[#e6e0f5]/60 dark:border-[#2b2347]/60 space-y-2">
-              <label className="text-[11px] font-semibold text-[#625b7e] dark:text-[#a29bc2] flex items-center justify-between">
-                <span>Google Sheet Link (URL)</span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Auto-creates columns</span>
-              </label>
-
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  placeholder="Paste your Google Sheet link (e.g. https://docs.google.com/spreadsheets/d/...)"
-                  value={sheetUrlInput}
-                  onChange={(e) => setSheetUrlInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      handleSaveSheetUrl();
-                    }
-                  }}
-                  className="flex-1 h-8 px-2.5 text-xs rounded-lg border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-[#1a1530] text-[#150f26] dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 placeholder:text-[#a29bc2]/60"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveSheetUrl}
-                  className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition-colors shrink-0 cursor-pointer shadow-xs"
-                >
-                  Save URL
-                </button>
-              </div>
-
-              {gSheets.spreadsheetId ? (
-                <div className="flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  <span className="truncate">✓ Sheet Linked</span>
-                  <a
-                    href={`https://docs.google.com/spreadsheets/d/${gSheets.spreadsheetId}/edit`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline hover:text-emerald-700 dark:hover:text-emerald-300 ml-2 shrink-0"
-                  >
-                    Open in Google Sheets ↗
-                  </a>
-                </div>
-              ) : (
-                <p className="text-[10px] text-[#8e87ad]">
-                  Create a new sheet on <a href="https://sheets.new" target="_blank" rel="noreferrer" className="underline text-emerald-600">sheets.new</a>, paste its link here and click <b>Save URL</b>.
-                </p>
-              )}
             </div>
           </div>
 
-          {/* Action Button: Direct Official Google Sign-in OR Disconnect */}
-          <div className="pt-5 mt-4 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-            {gSheets.connected ? (
-              <button
-                type="button"
-                onClick={handleGoogleSheetsDisconnect}
-                className="w-full h-10 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold text-xs transition-colors cursor-pointer"
+          {/* Middle: Key-Value Metadata */}
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t lg:border-t-0 lg:border-l border-[#EEF2F6] pt-3 lg:pt-0 lg:pl-5 text-[12.5px]">
+            <div className="min-w-0">
+              <div className="text-[#6B7A8C]">Account</div>
+              <div
+                className="font-semibold text-[#0A2540] truncate mt-0.5"
+                title={gSheets.googleEmail || "Not linked"}
               >
-                Disconnect
-              </button>
+                {gSheets.connected && gSheets.googleEmail ? gSheets.googleEmail : "Not linked"}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[#6B7A8C]">Spreadsheet</div>
+              <div
+                className="font-semibold text-[#0A2540] truncate mt-0.5"
+                title={gSheets.spreadsheetId || "Not linked"}
+              >
+                {formattedSheetId}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[#6B7A8C]">Columns</div>
+              <div className="font-semibold text-[#0A2540] truncate mt-0.5">
+                {gSheets.autoCreateHeaders ? "Auto-created" : "Custom"}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Actions */}
+          <div className="flex items-center gap-2 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0">
+            {gSheets.connected ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowGSheetsModal(true)}
+                  className="h-[36px] px-3.5 rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#F6F9FC] text-[13px] font-medium text-[#0A2540] transition-colors cursor-pointer"
+                >
+                  Configure
+                </button>
+                <button
+                  type="button"
+                  disabled={testingTarget === "google_sheets"}
+                  onClick={() => handleTestConnection("google_sheets")}
+                  className="h-[36px] px-3.5 rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#F6F9FC] text-[13px] font-medium text-[#0A2540] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  {testingTarget === "google_sheets" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <span>Test connection</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  title="Disconnect Google Sheets"
+                  onClick={handleGoogleSheetsDisconnect}
+                  className="w-[36px] h-[36px] rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#FEE2E2]/40 hover:border-[#FECACA] text-[#6B7A8C] hover:text-[#B91C1C] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <Unlink className="h-4 w-4" />
+                </button>
+              </>
             ) : (
               <button
                 type="button"
                 disabled={isAuthenticatingGoogle}
                 onClick={() => launchGoogleAuth("google_sheets")}
-                className="w-full h-10 rounded-xl border border-slate-200 dark:border-[#2b2347] bg-white dark:bg-[#181229] hover:bg-slate-50 dark:hover:bg-[#201838] text-[#150f26] dark:text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                className="h-[36px] px-4 rounded-[8px] border border-[#E3E8EE] bg-white hover:bg-[#F6F9FC] text-[13px] font-medium text-[#0A2540] flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <GoogleIcon className="h-4 w-4" />
                 <span>Sign in with Google</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* =========================================================================
-            CARD 3: RADICALE CALDAV
-            ========================================================================= */}
-        <div className="rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 flex flex-col justify-between shadow-xs hover:border-[#d4cce8] dark:hover:border-[#382f57] transition-all">
-          <div className="space-y-4">
-            {/* Top row: Icon & Status Tag */}
-            <div className="flex items-center justify-between">
-              <div className="w-11 h-11 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800 grid place-items-center text-purple-600">
-                <Server className="h-5 w-5" />
-              </div>
-              {radicale.connected ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>Connected</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/10">
-                  <span>Disconnected</span>
-                </span>
-              )}
-            </div>
-
-            {/* Title & Description */}
-            <div>
-              <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white">
-                Radicale (CalDAV)
-              </h3>
-              <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mt-1 leading-relaxed">
-                Independent self-hosted calendar integration. Connects with standard CalDAV servers.
-              </p>
-            </div>
-
-            {/* Connected Server Display */}
-            {radicale.connected && (
-              <div className="p-2.5 rounded-xl bg-[#fcfaff] dark:bg-[#1a1530] border border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-between text-xs">
-                <span className="font-medium text-[#150f26] dark:text-white truncate">
-                  {radicale.serverUrl}
-                </span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider">
-                  Active
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Action Button: Connect Radicale OR Disconnect */}
-          <div className="pt-5 mt-4 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-            {radicale.connected ? (
-              <button
-                type="button"
-                onClick={handleRadicaleDisconnect}
-                className="w-full h-10 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold text-xs transition-colors cursor-pointer"
-              >
-                Disconnect
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setRadicaleForm({
-                    serverUrl: radicale.serverUrl || "http://127.0.0.1:5232",
-                    username: radicale.username || "",
-                    password: "",
-                  });
-                  setShowRadicaleModal(true);
-                }}
-                className="w-full h-10 rounded-xl border border-slate-200 dark:border-[#2b2347] bg-white dark:bg-[#181229] hover:bg-slate-50 dark:hover:bg-[#201838] text-[#150f26] dark:text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
-              >
-                <Server className="h-4 w-4 text-purple-600" />
-                <span>Connect Radicale</span>
               </button>
             )}
           </div>
@@ -787,87 +857,201 @@ export const ConnectorsTab: React.FC<ConnectorsTabProps> = ({
       </div>
 
       {/* =========================================================================
-          RADICALE CALDAV CONFIGURATION MODAL
+          GOOGLE CALENDAR CONFIGURATION MODAL (Portaled to document.body)
           ========================================================================= */}
-      {showRadicaleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-[#e6e0f5] dark:border-[#2b2347]">
-              <div className="flex items-center gap-2.5">
-                <Server className="h-5 w-5 text-purple-600" />
-                <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white">
-                  Connect Radicale CalDAV
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowRadicaleModal(false)}
-                className="p-1 rounded-lg text-[#625b7e] hover:text-[#150f26] dark:hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveRadicale} className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <label className="font-semibold text-[#150f26] dark:text-white block">
-                  Server URL
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={radicaleForm.serverUrl}
-                  onChange={(e) => setRadicaleForm({ ...radicaleForm, serverUrl: e.target.value })}
-                  placeholder="http://127.0.0.1:5232"
-                  className="w-full h-10 px-3 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-[#1a1530] text-[#150f26] dark:text-white focus:outline-hidden focus:border-purple-500"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-[#150f26] dark:text-white block">
-                  Username
-                </label>
-                <input
-                  type="text"
-                  value={radicaleForm.username}
-                  onChange={(e) => setRadicaleForm({ ...radicaleForm, username: e.target.value })}
-                  placeholder="clinic_reception"
-                  className="w-full h-10 px-3 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-[#1a1530] text-[#150f26] dark:text-white focus:outline-hidden focus:border-purple-500"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-[#150f26] dark:text-white block">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={radicaleForm.password}
-                  onChange={(e) => setRadicaleForm({ ...radicaleForm, password: e.target.value })}
-                  placeholder="••••••••"
-                  className="w-full h-10 px-3 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-[#1a1530] text-[#150f26] dark:text-white focus:outline-hidden focus:border-purple-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+      {showGCalModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0A2540]/45 backdrop-blur-[3px]">
+            <div className="w-full max-w-md rounded-[14px] bg-white border border-[#E3E8EE] shadow-2xl p-6 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F6]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-[8px] bg-[#EEF4FF] grid place-items-center">
+                    <GoogleCalendarLogo />
+                  </div>
+                  <h3 className="font-bold text-[15px] text-[#0A2540]">
+                    Configure Google Calendar
+                  </h3>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowRadicaleModal(false)}
-                  className="px-4 py-2 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] text-xs font-semibold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+                  onClick={() => setShowGCalModal(false)}
+                  className="p-1.5 rounded-[8px] text-[#6B7A8C] hover:text-[#0A2540] hover:bg-[#F6F9FC] cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
-                >
-                  Connect Server
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              <form onSubmit={handleSaveGCalConfig} className="space-y-4">
+                <div className="p-3 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] flex items-center justify-between gap-2 text-[12.5px]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GoogleIcon className="h-4 w-4 shrink-0" />
+                    <span className="font-medium text-[#0A2540] truncate">
+                      {gCal.googleEmail || "Connected account"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowGCalModal(false);
+                      launchGoogleAuth("google_calendar");
+                    }}
+                    className="text-[12px] font-semibold text-[#3B30C4] hover:underline cursor-pointer shrink-0"
+                  >
+                    Switch account
+                  </button>
+                </div>
+
+                <div>
+                  <label className="hva-lbl">Calendar ID</label>
+                  <input
+                    type="text"
+                    value={gCalForm.calendarId}
+                    onChange={(e) => setGCalForm({ ...gCalForm, calendarId: e.target.value })}
+                    placeholder="primary"
+                    className="hva-in"
+                  />
+                </div>
+
+                <div>
+                  <label className="hva-lbl">Sync mode</label>
+                  <select
+                    value={gCalForm.syncInterval}
+                    onChange={(e) =>
+                      setGCalForm({
+                        ...gCalForm,
+                        syncInterval: e.target.value as "realtime" | "5m" | "15m",
+                      })
+                    }
+                    className="hva-in"
+                  >
+                    <option value="realtime">Real-time</option>
+                    <option value="5m">Every 5 min</option>
+                    <option value="15m">Every 15 min</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#EEF2F6]">
+                  <button
+                    type="button"
+                    onClick={() => setShowGCalModal(false)}
+                    className="hva-btn hva-btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="hva-btn">
+                    Save Changes
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* =========================================================================
+          GOOGLE SHEETS CONFIGURATION MODAL (Portaled to document.body)
+          ========================================================================= */}
+      {showGSheetsModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0A2540]/45 backdrop-blur-[3px]">
+            <div className="w-full max-w-md rounded-[14px] bg-white border border-[#E3E8EE] shadow-2xl p-6 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F6]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-[8px] bg-[#ECFDF5] grid place-items-center">
+                    <GoogleSheetsLogo />
+                  </div>
+                  <h3 className="font-bold text-[15px] text-[#0A2540]">
+                    Configure Google Sheets
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowGSheetsModal(false)}
+                  className="p-1.5 rounded-[8px] text-[#6B7A8C] hover:text-[#0A2540] hover:bg-[#F6F9FC] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="p-3 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] flex items-center justify-between gap-2 text-[12.5px]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GoogleIcon className="h-4 w-4 shrink-0" />
+                    <span className="font-medium text-[#0A2540] truncate">
+                      {gSheets.googleEmail || "Connected account"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowGSheetsModal(false);
+                      launchGoogleAuth("google_sheets");
+                    }}
+                    className="text-[12px] font-semibold text-[#3B30C4] hover:underline cursor-pointer shrink-0"
+                  >
+                    Switch account
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="hva-lbl !mb-0">Spreadsheet URL</label>
+                    <span className="text-[11px] text-[#0B6B4A] font-medium">Auto-columns</span>
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="https://docs.google.com/spreadsheets/d/..."
+                    value={sheetUrlInput}
+                    onChange={(e) => setSheetUrlInput(e.target.value)}
+                    className="hva-in font-mono text-[12px]"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between">
+                    {gSheets.spreadsheetId ? (
+                      <a
+                        href={`https://docs.google.com/spreadsheets/d/${gSheets.spreadsheetId}/edit`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[12px] text-[#3B30C4] font-medium hover:underline"
+                      >
+                        Open Sheet ↗
+                      </a>
+                    ) : (
+                      <a
+                        href="https://sheets.new"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[12px] text-[#5B6B7F] hover:text-[#3B30C4] underline"
+                      >
+                        Create via sheets.new
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#EEF2F6]">
+                  <button
+                    type="button"
+                    onClick={() => setShowGSheetsModal(false)}
+                    className="hva-btn hva-btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleSaveSheetUrl();
+                      setShowGSheetsModal(false);
+                    }}
+                    className="hva-btn"
+                  >
+                    Save URL
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

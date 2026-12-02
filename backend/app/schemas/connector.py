@@ -6,7 +6,7 @@ from typing import Any, Dict, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ConnectorType = Literal["google_calendar", "google_sheets", "radicale"]
+ConnectorType = Literal["google_calendar", "google_sheets"]
 
 
 class ConnectorBase(BaseModel):

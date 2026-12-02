@@ -62,16 +62,16 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm font-semibold text-[#150f26] dark:text-white hover:border-[#7c3aed] flex items-center justify-between cursor-pointer transition-colors focus:outline-none focus:border-[#7c3aed] disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+        className={`w-full h-[38px] px-3 rounded-[8px] bg-white border border-[#D5DCE5] text-[13.5px] font-medium text-[#425466] hover:border-[#5144E0] flex items-center justify-between cursor-pointer transition-colors focus:outline-none focus:border-[#5144E0] focus:ring-2 focus:ring-[#5144E0]/15 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       >
         <div className="flex items-center gap-2 truncate">
-          {icon && <span className="shrink-0 text-[#7c3aed]">{icon}</span>}
-          <span className="truncate">
+          {icon && <span className="shrink-0 text-[#5144E0]">{icon}</span>}
+          <span className="truncate text-[#0A2540]">
             {selectedOption ? selectedOption.label : placeholder}
           </span>
         </div>
         <ChevronDown
-          className={`h-4 w-4 text-[#a29bc2] shrink-0 transition-transform duration-200 ${
+          className={`h-4 w-4 text-[#6B7A8C] shrink-0 transition-transform duration-150 ${
             isOpen ? "rotate-180" : ""
           }`}
         />
@@ -79,7 +79,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
       {isOpen && (
         <div
-          className={`absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white dark:bg-[#181329] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xl p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100 max-h-60 overflow-y-auto ${dropdownClassName}`}
+          className={`absolute left-0 right-0 mt-1.5 z-50 rounded-[10px] bg-white border border-[#E3E8EE] shadow-lg p-1 space-y-0.5 max-h-60 overflow-y-auto ${dropdownClassName}`}
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
@@ -91,17 +91,17 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                   onChange(opt.value);
                   setIsOpen(false);
                 }}
-                className={`w-full px-3 py-2 rounded-xl text-left text-xs sm:text-sm font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full px-3 py-2 rounded-[7px] text-left text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
                   isSelected
-                    ? "bg-purple-50 dark:bg-purple-950/40 text-[#7c3aed] font-bold"
-                    : "text-[#150f26] dark:text-white hover:bg-slate-50 dark:hover:bg-white/5"
+                    ? "bg-[#EEF0FF] text-[#3B30C4] font-semibold"
+                    : "text-[#0A2540] hover:bg-[#F6F9FC]"
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
                   {opt.icon && <span className="shrink-0">{opt.icon}</span>}
                   <span className="truncate">{opt.label}</span>
                 </div>
-                {isSelected && <Check className="h-4 w-4 text-[#7c3aed] shrink-0" />}
+                {isSelected && <Check className="h-3.5 w-3.5 text-[#5144E0] shrink-0" />}
               </button>
             );
           })}

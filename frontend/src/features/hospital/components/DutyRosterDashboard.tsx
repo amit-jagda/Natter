@@ -215,16 +215,16 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
       {/* =========================================================================
           1. CLEAN DATE NAVIGATION BAR + 7-DAY STRIP (Zero clutter)
           ========================================================================= */}
-      <div className="p-5 sm:p-6 rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-4">
+      <div className="p-5 sm:p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm space-y-4">
         {/* Top Header: Date Navigation (Left) + Quick Metric Pills (Right) */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           {/* Date Selector */}
           <div className="flex items-center flex-wrap gap-2.5">
-            <div className="flex items-center gap-1 border border-[#e6e0f5] dark:border-[#2b2347] rounded-xl p-1 bg-[#fcfaff] dark:bg-[#161226]">
+            <div className="flex items-center gap-1 border border-[#E3E8EE] dark:border-[#233044] rounded-xl p-1 bg-[#FBFAFF] dark:bg-[#162032]">
               <button
                 type="button"
                 onClick={handlePrevDay}
-                className="p-1.5 rounded-lg text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
                 title="Previous Day"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -235,8 +235,8 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                 onClick={handleToday}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   isSelectedToday
-                    ? "bg-[#7c3aed] text-white shadow-xs font-bold"
-                    : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white"
+                    ? "bg-[#5144E0] text-white shadow-xs font-bold"
+                    : "text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540] dark:hover:text-white"
                 }`}
               >
                 Today
@@ -245,7 +245,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
               <button
                 type="button"
                 onClick={handleNextDay}
-                className="p-1.5 rounded-lg text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-white dark:hover:bg-white/10 transition-colors cursor-pointer"
                 title="Next Day"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -253,13 +253,13 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
             </div>
 
             {/* Date Display Pill */}
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-900/50">
-              <Calendar className="h-4 w-4 text-[#7c3aed] dark:text-purple-300" />
-              <span className="font-['Bricolage_Grotesque',sans-serif] font-bold text-sm text-[#150f26] dark:text-white">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/40 border border-[#D4D0FA] dark:border-purple-900/50">
+              <Calendar className="h-4 w-4 text-[#3B30C4] dark:text-purple-300" />
+              <span className="font-sans font-bold text-sm text-[#0A2540] dark:text-white">
                 {selectedDayName}, {selectedDate.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
               </span>
               {isSelectedToday && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#7c3aed] text-white">
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5144E0] text-white">
                   Today
                 </span>
               )}
@@ -274,7 +274,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                   onSelectDate(parseYMDToDate(e.target.value));
                 }
               }}
-              className="h-10 px-3 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-white/5 text-xs font-semibold text-[#150f26] dark:text-white cursor-pointer focus:outline-none focus:border-[#7c3aed]"
+              className="h-10 px-3 rounded-xl border border-[#E3E8EE] dark:border-[#233044] bg-[#FBFAFF] dark:bg-white/5 text-xs font-semibold text-[#0A2540] dark:text-white cursor-pointer focus:outline-none focus:border-[#5144E0]"
               title="Pick any date"
             />
           </div>
@@ -299,7 +299,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
         </div>
 
         {/* 7-Day Week Strip (Monday to Sunday) */}
-        <div className="pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+        <div className="pt-2 border-t border-[#E3E8EE] dark:border-[#233044]">
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
             {weekDays.map((dayDate) => {
               const dayYMD = formatDateToYMD(dayDate);
@@ -324,24 +324,24 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                   onClick={() => onSelectDate(dayDate)}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between select-none ${
                     isSelected
-                      ? "bg-purple-50/80 dark:bg-purple-950/50 border-2 border-[#7c3aed] ring-2 ring-[#7c3aed]/20 shadow-sm"
+                      ? "bg-[#EEF0FF] dark:bg-purple-950/50 border-2 border-[#5144E0] ring-2 ring-[#5144E0]/20 shadow-sm"
                       : isToday
-                      ? "bg-white dark:bg-[#161226] border-2 border-[#150f26] dark:border-white"
-                      : "bg-[#fcfaff] dark:bg-[#161226] border-[#e6e0f5] dark:border-[#2b2347] hover:border-[#7c3aed]/50 hover:bg-white"
+                      ? "bg-white dark:bg-[#162032] border-2 border-[#0A2540] dark:border-white"
+                      : "bg-[#FBFAFF] dark:bg-[#162032] border-[#E3E8EE] dark:border-[#233044] hover:border-[#5144E0]/50 hover:bg-white"
                   }`}
                 >
                   <div className="flex items-center justify-between w-full px-0.5">
-                    <span className="text-[10px] font-bold text-[#8b84a6] dark:text-[#7a7299]">
+                    <span className="text-[10px] font-bold text-[#6B7A8C] dark:text-[#6B7A8C]">
                       {dayAbbr}
                     </span>
                     {isToday && (
-                      <span className="text-[9px] font-bold text-[#7c3aed] dark:text-purple-300">
+                      <span className="text-[9px] font-bold text-[#3B30C4] dark:text-purple-300">
                         Today
                       </span>
                     )}
                   </div>
 
-                  <div className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white my-0.5">
+                  <div className="font-sans font-bold text-base text-[#0A2540] dark:text-white my-0.5">
                     {dayDate.getDate()}
                   </div>
 
@@ -369,18 +369,18 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
       {/* =========================================================================
           2. FILTER & SEARCH TOOLBAR + TABULAR ROSTER
           ========================================================================= */}
-      <div className="p-5 sm:p-6 rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-5">
+      <div className="p-5 sm:p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm space-y-5">
         {/* Filter Controls Bar */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           {/* Status Segmented Tabs */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#f3f0fb] dark:bg-[#1a1435] border border-[#e6e0f5] dark:border-[#2b2347] overflow-x-auto">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F6F9FC] dark:bg-[#162032] border border-[#E3E8EE] dark:border-[#233044] overflow-x-auto">
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 statusFilter === "all"
-                  ? "bg-white dark:bg-[#120e1f] text-[#150f26] dark:text-white shadow-xs font-bold"
-                  : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+                  ? "bg-white dark:bg-[#0F172A] text-[#0A2540] dark:text-white shadow-xs font-bold"
+                  : "text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540]"
               }`}
             >
               All Doctors ({doctors.length})
@@ -391,7 +391,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 statusFilter === "on_duty"
                   ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 font-bold"
-                  : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+                  : "text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540]"
               }`}
             >
               On Duty ({onDutyCount})
@@ -402,7 +402,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 statusFilter === "on_leave"
                   ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 font-bold"
-                  : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+                  : "text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540]"
               }`}
             >
               On Leave ({onLeaveCount})
@@ -413,7 +413,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 statusFilter === "weekly_off"
                   ? "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-bold"
-                  : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+                  : "text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540]"
               }`}
             >
               Weekly Off ({weeklyOffCount})
@@ -423,13 +423,13 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
           {/* Search & Specialization Dropdown */}
           <div className="flex items-center gap-2.5 flex-1 max-w-md">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#a29bc2]" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6B7A8C]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search doctors by name or specialty..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs text-[#150f26] dark:text-white placeholder:text-[#a29bc2] focus:outline-none focus:border-[#7c3aed]"
+                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs text-[#0A2540] dark:text-white placeholder:text-[#6B7A8C] focus:outline-none focus:border-[#5144E0]"
               />
             </div>
 
@@ -437,7 +437,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
               <select
                 value={selectedSpecialty}
                 onChange={(e) => setSelectedSpecialty(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-[#fcfaff] dark:bg-[#161226] border border-[#e6e0f5] dark:border-[#2b2347] text-xs font-semibold text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed] cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-[#FBFAFF] dark:bg-[#162032] border border-[#E3E8EE] dark:border-[#233044] text-xs font-semibold text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0] cursor-pointer"
               >
                 <option value="all">All Specialties</option>
                 {specialties.map((s) => (
@@ -455,7 +455,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
             ========================================================================= */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#fcfaff] dark:bg-white/[0.02] border-b border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] uppercase font-semibold text-[11px] tracking-wider">
+            <thead className="bg-[#FBFAFF] dark:bg-white/[0.02] border-b border-[#E3E8EE] dark:border-[#233044] text-[#5B6B7F] dark:text-[#6B7A8C] uppercase font-semibold text-[11px] tracking-wider">
               <tr>
                 <th className="py-3.5 px-4 text-center w-12 font-mono">#</th>
                 <th className="py-3.5 px-5">Doctor Name</th>
@@ -469,8 +469,8 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
             <tbody className="divide-y divide-[#f0ebfa] dark:divide-[#251e3e]">
               {filteredRoster.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-[#625b7e] dark:text-[#a29bc2]">
-                    <p className="font-semibold text-sm text-[#150f26] dark:text-white">
+                  <td colSpan={7} className="py-10 text-center text-[#5B6B7F] dark:text-[#6B7A8C]">
+                    <p className="font-semibold text-sm text-[#0A2540] dark:text-white">
                       No doctors found for this date and filter selection
                     </p>
                     <p className="text-xs mt-1">Try switching status or picking a different date.</p>
@@ -484,7 +484,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                   return (
                     <tr
                       key={item.doctor.id}
-                      className={`hover:bg-[#fbf9ff] dark:hover:bg-white/[0.02] transition-colors ${
+                      className={`hover:bg-[#F6F9FC] dark:hover:bg-white/[0.02] transition-colors ${
                         item.isOnLeave
                           ? "bg-amber-50/30 dark:bg-amber-950/10"
                           : item.status === "weekly_off"
@@ -493,7 +493,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                       }`}
                     >
                       {/* Serial Number */}
-                      <td className="py-3.5 px-4 text-center font-mono text-[11px] font-bold text-[#8b84a6] dark:text-[#7a7299]">
+                      <td className="py-3.5 px-4 text-center font-mono text-[11px] font-bold text-[#6B7A8C] dark:text-[#6B7A8C]">
                         {docIdx + 1}
                       </td>
 
@@ -506,16 +506,16 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                                 ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"
                                 : item.status === "weekly_off"
                                 ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                                : "bg-purple-100 dark:bg-purple-950/70 text-[#7c3aed] dark:text-purple-300"
+                                : "bg-[#EEF0FF] dark:bg-purple-950/70 text-[#3B30C4] dark:text-purple-300"
                             }`}
                           >
                             {initial}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#150f26] dark:text-white">
+                            <div className="font-semibold text-[#0A2540] dark:text-white">
                               {item.doctor.full_name}
                             </div>
-                            <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] font-mono">
+                            <div className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C] font-mono">
                               {item.doctor.email || "Doctor on roster"}
                             </div>
                           </div>
@@ -524,7 +524,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
 
                       {/* Specialization */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-50 dark:bg-purple-950/40 text-[#7c3aed] dark:text-purple-300">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#EEF0FF] dark:bg-purple-950/40 text-[#3B30C4] dark:text-purple-300">
                           <Stethoscope className="h-3 w-3" />
                           <span>{item.doctor.specialization || "General Medicine"}</span>
                         </span>
@@ -561,7 +561,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                             Scheduled Rest Day ({selectedDayName})
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f3f0fb] dark:bg-[#1f1938] text-xs font-semibold text-[#6d28d9] dark:text-[#c084fc]">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F6F9FC] dark:bg-[#1E293B] text-xs font-semibold text-[#3B30C4] dark:text-[#818CF8]">
                             <Clock className="h-3 w-3" />
                             <span>{formatShortTime(item.startTime)} - {formatShortTime(item.endTime)} ({item.hoursCount}h)</span>
                           </span>
@@ -598,7 +598,7 @@ export const DutyRosterDashboard: React.FC<DutyRosterDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenEditDoctor(item.doctor)}
-                              className="p-1.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1f1938] hover:bg-purple-50 text-[#7c3aed] dark:text-purple-300 transition-all cursor-pointer shadow-xs"
+                              className="p-1.5 rounded-xl border border-[#E3E8EE] dark:border-[#233044] bg-white dark:bg-[#1E293B] hover:bg-[#EEF0FF] text-[#3B30C4] dark:text-purple-300 transition-all cursor-pointer shadow-xs"
                               title="Edit doctor consultation timings"
                             >
                               <Edit3 className="h-3.5 w-3.5" />

@@ -117,25 +117,25 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex app-product-bg text-[#150f26] dark:text-[#f6f3ff] font-['Figtree',system-ui,sans-serif] antialiased transition-colors">
+    <div className="min-h-screen w-full flex app-product-bg text-[#0A2540] dark:text-[#F8FAFC] font-sans antialiased transition-colors">
       {/* =========================================================================
           LEFT SIDE: CLINICAL SHOWCASE & BRANDING (Exact match to RegisterPage)
           ========================================================================= */}
-      <aside className="hidden lg:flex lg:w-[48%] xl:w-[45%] flex-col justify-between p-10 xl:p-14 bg-white dark:bg-[#120e1f] border-r border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white relative overflow-hidden select-none shrink-0 shadow-sm">
+      <aside className="hidden lg:flex lg:w-[48%] xl:w-[45%] flex-col justify-between p-10 xl:p-14 bg-white dark:bg-[#0F172A] border-r border-[#E3E8EE] dark:border-[#233044] text-[#0A2540] dark:text-white relative overflow-hidden select-none shrink-0 shadow-sm">
         {/* Glow Spheres */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-purple-100/60 dark:bg-purple-950/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#EEF0FF] dark:bg-purple-950/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-pink-100/60 dark:bg-pink-950/20 rounded-full blur-3xl pointer-events-none" />
 
         {/* Brand Header */}
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-[44px] h-[44px] rounded-[14px] bg-gradient-to-br from-[#6d28d9] to-[#9333ea] flex items-center justify-center text-white shadow-md shadow-purple-600/30">
+          <div className="w-[44px] h-[44px] rounded-[14px] bg-gradient-to-br from-[#5144E0] to-[#5144E0] flex items-center justify-center text-white shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)]">
             <PhoneCall className="h-5 w-5" />
           </div>
           <div>
-            <span className="font-['Bricolage_Grotesque',sans-serif] text-xl font-bold tracking-tight block text-[#150f26] dark:text-white">
+            <span className="font-sans text-xl font-bold tracking-tight block text-[#0A2540] dark:text-white">
               Hospital Voice Agent
             </span>
-            <span className="text-[11px] font-mono text-[#7c3aed] dark:text-purple-300 font-semibold uppercase tracking-wider block">
+            <span className="text-[11px] font-mono text-[#3B30C4] dark:text-purple-300 font-semibold uppercase tracking-wider block">
               Autonomous Clinical Dispatch
             </span>
           </div>
@@ -144,51 +144,51 @@ export const LoginPage: React.FC = () => {
         {/* Main Narrative & Showcase Feature Cards */}
         <div className="relative z-10 my-auto py-8 space-y-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[#7c3aed] dark:text-purple-300 text-xs font-semibold">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF0FF] dark:bg-purple-950/40 border border-[#D4D0FA] dark:border-purple-800 text-[#3B30C4] dark:text-purple-300 text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Clinical Dispatch Center Active</span>
             </div>
-            <h2 className="font-['Bricolage_Grotesque',sans-serif] text-3xl xl:text-4xl font-bold leading-tight text-[#150f26] dark:text-white">
+            <h2 className="font-sans text-3xl xl:text-4xl font-bold leading-tight text-[#0A2540] dark:text-white">
               Welcome back to your Clinical Voice Dispatch Center.
             </h2>
-            <p className="text-[#625b7e] dark:text-[#a29bc2] text-sm leading-relaxed max-w-lg">
+            <p className="text-[#5B6B7F] dark:text-[#6B7A8C] text-sm leading-relaxed max-w-lg">
               Manage doctor consultation hours, view real-time outbound call analytics, and test live AI conversations across your hospital workspace.
             </p>
           </div>
 
           {/* 3 Value Pillars */}
           <div className="space-y-3.5 pt-2">
-            <div className="p-4 rounded-2xl bg-[#faf8fe] dark:bg-[#181329] border border-[#e6e0f5] dark:border-[#2b2347] flex items-start gap-3.5 shadow-xs">
-              <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 border border-purple-200/60 dark:border-purple-800/60 flex items-center justify-center text-[#7c3aed] dark:text-purple-300 shrink-0 mt-0.5">
+            <div className="p-4 rounded-[12px] bg-[#F6F9FC] dark:bg-[#0A2540] border border-[#E3E8EE] dark:border-[#233044] flex items-start gap-3.5 shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/60 border border-[#D4D0FA] dark:border-purple-800/60 flex items-center justify-center text-[#3B30C4] dark:text-purple-300 shrink-0 mt-0.5">
                 <PhoneCall className="h-4 w-4" />
               </div>
               <div className="text-xs">
-                <h3 className="font-bold text-[#150f26] dark:text-white text-sm">Real-Time Voice Studio</h3>
-                <p className="text-[#625b7e] dark:text-[#a29bc2] mt-0.5 leading-relaxed">
+                <h3 className="font-bold text-[#0A2540] dark:text-white text-sm">Real-Time Voice Studio</h3>
+                <p className="text-[#5B6B7F] dark:text-[#6B7A8C] mt-0.5 leading-relaxed">
                   Interactive mic playground with STT transcription, Gemini LLM intent routing, and Piper audio synthesis.
                 </p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#faf8fe] dark:bg-[#181329] border border-[#e6e0f5] dark:border-[#2b2347] flex items-start gap-3.5 shadow-xs">
-              <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 border border-purple-200/60 dark:border-purple-800/60 flex items-center justify-center text-[#7c3aed] dark:text-purple-300 shrink-0 mt-0.5">
+            <div className="p-4 rounded-[12px] bg-[#F6F9FC] dark:bg-[#0A2540] border border-[#E3E8EE] dark:border-[#233044] flex items-start gap-3.5 shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/60 border border-[#D4D0FA] dark:border-purple-800/60 flex items-center justify-center text-[#3B30C4] dark:text-purple-300 shrink-0 mt-0.5">
                 <Calendar className="h-4 w-4" />
               </div>
               <div className="text-xs">
-                <h3 className="font-bold text-[#150f26] dark:text-white text-sm">Doctor Shifts &amp; Pricing</h3>
-                <p className="text-[#625b7e] dark:text-[#a29bc2] mt-0.5 leading-relaxed">
+                <h3 className="font-bold text-[#0A2540] dark:text-white text-sm">Doctor Shifts &amp; Pricing</h3>
+                <p className="text-[#5B6B7F] dark:text-[#6B7A8C] mt-0.5 leading-relaxed">
                   Update doctor consultation fees, slot durations (15-60 min), and active days with instant live sync.
                 </p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#faf8fe] dark:bg-[#181329] border border-[#e6e0f5] dark:border-[#2b2347] flex items-start gap-3.5 shadow-xs">
+            <div className="p-4 rounded-[12px] bg-[#F6F9FC] dark:bg-[#0A2540] border border-[#E3E8EE] dark:border-[#233044] flex items-start gap-3.5 shadow-xs">
               <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div className="text-xs">
-                <h3 className="font-bold text-[#150f26] dark:text-white text-sm">Multi-Tenant Isolation Guard</h3>
-                <p className="text-[#625b7e] dark:text-[#a29bc2] mt-0.5 leading-relaxed">
+                <h3 className="font-bold text-[#0A2540] dark:text-white text-sm">Multi-Tenant Isolation Guard</h3>
+                <p className="text-[#5B6B7F] dark:text-[#6B7A8C] mt-0.5 leading-relaxed">
                   PostgreSQL 16 tenant row security with encrypted credentials and strict HIPAA compliance.
                 </p>
               </div>
@@ -206,7 +206,7 @@ export const LoginPage: React.FC = () => {
         <div className="w-full max-w-[460px] mx-auto flex items-center justify-start">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:text-[#a29bc2] dark:hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:text-[#6B7A8C] dark:hover:text-white transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Home</span>
@@ -216,17 +216,17 @@ export const LoginPage: React.FC = () => {
         {/* Form Container */}
         <div className="w-full max-w-[460px] mx-auto my-auto py-8 bg-transparent">
           <div className="mb-6">
-            <h1 className="font-['Bricolage_Grotesque',sans-serif] text-2xl sm:text-3xl font-bold tracking-tight text-[#150f26] dark:text-white">
+            <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#0A2540] dark:text-white">
               Sign In to Workspace
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-[#625b7e] dark:text-[#a29bc2]">
+            <p className="mt-1.5 text-xs sm:text-sm text-[#5B6B7F] dark:text-[#6B7A8C]">
               Enter your administrator credentials to access your hospital voice dispatch dashboard.
             </p>
           </div>
 
           {/* Backend Error Banner */}
           {generalError && (
-            <div className="mb-5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 p-4 text-xs text-red-700 dark:text-red-300 font-semibold flex items-center gap-3 animate-shake">
+            <div className="mb-5 rounded-[12px] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 p-4 text-xs text-red-700 dark:text-red-300 font-semibold flex items-center gap-3 animate-shake">
               <AlertCircle className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
               <span>{generalError}</span>
             </div>
@@ -235,20 +235,20 @@ export const LoginPage: React.FC = () => {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* 1. Admin Email */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
+              <label className="block text-xs font-bold text-[#5B6B7F] dark:text-[#6B7A8C] uppercase tracking-wider">
                 Administrator Email Address
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-[#5B6B7F] dark:text-[#6B7A8C]" />
                 <input
                   type="email"
                   placeholder="Enter administrator email address"
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
-                  className={`w-full h-11 pl-10 pr-3.5 rounded-xl border text-sm font-medium transition-all focus:outline-none bg-white dark:bg-[#120e1f] text-[#150f26] dark:text-white ${
+                  className={`w-full h-11 pl-10 pr-3.5 rounded-xl border text-sm font-medium transition-all focus:outline-none bg-white dark:bg-[#0F172A] text-[#0A2540] dark:text-white ${
                     fieldErrors.email
                       ? "border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-950/60"
-                      : "border-[#e6e0f5] dark:border-[#2b2347] focus:border-[#7c3aed] focus:ring-2 focus:ring-purple-200/50 dark:focus:ring-purple-950/50"
+                      : "border-[#E3E8EE] dark:border-[#233044] focus:border-[#5144E0] focus:ring-2 focus:ring-[#5144E0]/20 dark:focus:ring-purple-950/50"
                   }`}
                 />
               </div>
@@ -259,26 +259,26 @@ export const LoginPage: React.FC = () => {
 
             {/* 2. Password */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
+              <label className="block text-xs font-bold text-[#5B6B7F] dark:text-[#6B7A8C] uppercase tracking-wider">
                 Account Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-[#5B6B7F] dark:text-[#6B7A8C]" />
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Enter your account password"
                   value={formData.password}
                   onChange={(e) => handleInputChange("password", e.target.value)}
-                  className={`w-full h-11 pl-10 pr-11 rounded-xl border text-sm font-medium transition-all focus:outline-none bg-white dark:bg-[#120e1f] text-[#150f26] dark:text-white ${
+                  className={`w-full h-11 pl-10 pr-11 rounded-xl border text-sm font-medium transition-all focus:outline-none bg-white dark:bg-[#0F172A] text-[#0A2540] dark:text-white ${
                     fieldErrors.password
                       ? "border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-950/60"
-                      : "border-[#e6e0f5] dark:border-[#2b2347] focus:border-[#7c3aed] focus:ring-2 focus:ring-purple-200/50 dark:focus:ring-purple-950/50"
+                      : "border-[#E3E8EE] dark:border-[#233044] focus:border-[#5144E0] focus:ring-2 focus:ring-[#5144E0]/20 dark:focus:ring-purple-950/50"
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-3.5 text-[#625b7e] hover:text-[#150f26] dark:hover:text-white p-0.5 cursor-pointer"
+                  className="absolute right-3.5 top-3.5 text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white p-0.5 cursor-pointer"
                   title={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -293,7 +293,7 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-purple-600/30 hover:brightness-105 active:scale-98 transition-all cursor-pointer disabled:opacity-50 mt-6"
+              className="w-full h-12 rounded-xl bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] hover:brightness-105 active:scale-98 transition-all cursor-pointer disabled:opacity-50 mt-6"
             >
               {isLoading ? (
                 <>
@@ -310,15 +310,15 @@ export const LoginPage: React.FC = () => {
           </form>
 
           {/* Switch to Register Link */}
-          <div className="mt-8 pt-6 border-t border-[#e6e0f5] dark:border-[#2b2347] text-center space-y-3">
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+          <div className="mt-8 pt-6 border-t border-[#E3E8EE] dark:border-[#233044] text-center space-y-3">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
               Need to register a new clinic?{" "}
-              <Link to="/register" className="font-bold text-[#7c3aed] dark:text-[#a78bfa] hover:underline">
+              <Link to="/register" className="font-bold text-[#3B30C4] dark:text-[#818CF8] hover:underline">
                 Create hospital workspace &rarr;
               </Link>
             </p>
 
-            <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Multi-Tenant Architecture &bull; HIPAA Aligned &bull; Dedicated PostgreSQL Schema</span>
             </div>
@@ -333,9 +333,9 @@ export const LoginPage: React.FC = () => {
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-bounce">
           <div
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-semibold border ${
+            className={`flex items-center gap-2 px-5 py-3 rounded-[12px] shadow-2xl text-xs sm:text-sm font-semibold border ${
               toast.type === "success"
-                ? "bg-[#150f26] dark:bg-white text-white dark:text-[#150f26] border-emerald-500/50"
+                ? "bg-[#0A2540] dark:bg-white text-white dark:text-[#0A2540] border-emerald-500/50"
                 : "bg-red-600 text-white border-red-700"
             }`}
           >
