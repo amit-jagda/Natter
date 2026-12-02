@@ -53,7 +53,7 @@ const SCENARIOS: Scenario[] = [
     title: "Cardiology Booking (Hinglish)",
     lang: "Hinglish / Hindi-English",
     badge: "Most Common",
-    badgeColor: "bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 border-purple-200 dark:border-purple-800",
+    badgeColor: "bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4] dark:text-purple-300 border-[#D4D0FA] dark:border-purple-800",
     patientPrompt: "Patient (Caller)",
     patientLangText: "Hello, mujhe Dr. Anita Sharma se milna hai kal subah. Kya koi OPD slot khali hai?",
     agentResponse: "Hospital AI Voice Agent",
@@ -131,34 +131,34 @@ export const HomePage: React.FC = () => {
   const activeScenario = SCENARIOS.find((s) => s.id === activeScenarioId) || SCENARIOS[0];
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8 sm:py-12 sm:px-8 font-['Figtree',system-ui,sans-serif] antialiased text-[#150f26] dark:text-[#f6f3ff] transition-colors space-y-16 sm:space-y-24">
+    <div className="container mx-auto max-w-6xl px-4 py-8 sm:py-12 sm:px-8 font-sans antialiased text-[#0A2540] dark:text-[#F8FAFC] transition-colors space-y-16 sm:space-y-24">
       {/* =========================================================================
           1. HERO SECTION
           ========================================================================= */}
       <section className="text-center max-w-4xl mx-auto relative pt-4 sm:pt-6">
         {/* Glow Spheres */}
-        <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-96 h-96 bg-purple-200/40 dark:bg-purple-900/15 rounded-full blur-3xl pointer-events-none -z-10" />
+        <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#EEF0FF] dark:bg-purple-900/15 rounded-full blur-3xl pointer-events-none -z-10" />
 
         {/* Live Status Pill */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm mb-6 animate-pulse-ring">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm mb-6 animate-pulse-ring">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-xs font-bold text-[#7c3aed] dark:text-[#a78bfa] tracking-wide">
+          <span className="text-xs font-bold text-[#3B30C4] dark:text-[#818CF8] tracking-wide">
             Hospital Voice Intelligence v2.4
           </span>
-          <span className="text-[10px] text-[#625b7e] dark:text-[#a29bc2] font-mono font-semibold hidden sm:inline">
+          <span className="text-[10px] text-[#5B6B7F] dark:text-[#6B7A8C] font-mono font-semibold hidden sm:inline">
             &bull; Sub-800ms Streaming Engine
           </span>
         </div>
 
         {/* Main Headline */}
-        <h1 className="font-['Bricolage_Grotesque',sans-serif] text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#150f26] dark:text-white leading-[1.12]">
+        <h1 className="font-sans text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#0A2540] dark:text-white leading-[1.12]">
           Autonomous Voice AI for Modern Hospitals &amp; Clinics
         </h1>
 
         {/* Subhead */}
-        <p className="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+        <p className="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
           Eliminate missed patient calls, automate doctor appointment bookings in{" "}
-          <span className="font-semibold text-[#150f26] dark:text-white">Hindi, Hinglish &amp; English</span>, and
+          <span className="font-semibold text-[#0A2540] dark:text-white">Hindi, Hinglish &amp; English</span>, and
           enforce strict zero-collision clinical shift rosters with sub-800ms conversational turn latency.
         </p>
 
@@ -167,7 +167,7 @@ export const HomePage: React.FC = () => {
           <Link to="/hospital">
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-bold text-white bg-gradient-to-r from-[#6d28d9] to-[#9333ea] shadow-lg shadow-purple-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-[12px] px-6 py-3.5 text-sm font-bold text-white bg-gradient-to-r from-[#5144E0] to-[#5144E0] shadow-lg shadow-[0_1px_2px_rgba(81,68,224,0.3)] hover:brightness-105 active:scale-95 transition-all cursor-pointer"
             >
               <LayoutDashboard className="h-4 w-4" />
               <span>Open Hospital Workspace</span>
@@ -178,9 +178,9 @@ export const HomePage: React.FC = () => {
           <Link to="/hospital?tab=voice">
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-semibold text-[#150f26] dark:text-white border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#120e1f] hover:bg-purple-50 dark:hover:bg-purple-950/40 shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-[12px] px-6 py-3.5 text-sm font-semibold text-[#0A2540] dark:text-white border border-[#E3E8EE] dark:border-[#233044] bg-white dark:bg-[#0F172A] hover:bg-[#EEF0FF] dark:hover:bg-purple-950/40 shadow-sm transition-all cursor-pointer"
             >
-              <Mic className="h-4 w-4 text-[#7c3aed]" />
+              <Mic className="h-4 w-4 text-[#3B30C4]" />
               <span>Test Live Voice AI</span>
             </button>
           </Link>
@@ -188,22 +188,22 @@ export const HomePage: React.FC = () => {
           <Link to="/register">
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-semibold text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540] dark:hover:text-white transition-colors cursor-pointer"
             >
-              <Sparkles className="h-4 w-4 text-[#7c3aed]" />
+              <Sparkles className="h-4 w-4 text-[#3B30C4]" />
               <span>Register New Hospital &rarr;</span>
             </button>
           </Link>
         </div>
 
         {/* Trust Badges Bar */}
-        <div className="mt-10 pt-6 border-t border-[#e6e0f5]/80 dark:border-[#2b2347]/80 flex flex-wrap items-center justify-center gap-y-3 gap-x-8 text-xs font-medium text-[#625b7e] dark:text-[#a29bc2]">
+        <div className="mt-10 pt-6 border-t border-[#E3E8EE]/80 dark:border-[#233044]/80 flex flex-wrap items-center justify-center gap-y-3 gap-x-8 text-xs font-medium text-[#5B6B7F] dark:text-[#6B7A8C]">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <span>45+ Hospitals Deployed</span>
           </div>
           <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-[#7c3aed] dark:text-purple-400" />
+            <Zap className="h-4 w-4 text-[#3B30C4] dark:text-purple-400" />
             <span>Sub-800ms Turn Latency</span>
           </div>
           <div className="flex items-center gap-2">
@@ -220,20 +220,20 @@ export const HomePage: React.FC = () => {
       {/* =========================================================================
           2. INTERACTIVE LIVE VOICE CALL SIMULATOR (SHOWCASE DEMO)
           ========================================================================= */}
-      <section className="rounded-3xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#120e1f] p-6 sm:p-10 shadow-[0_16px_50px_-20px_rgba(21,15,38,0.08)] relative overflow-hidden">
+      <section className="rounded-[12px] border border-[#E3E8EE] dark:border-[#233044] bg-white dark:bg-[#0F172A] p-6 sm:p-10 shadow-[0_16px_50px_-20px_rgba(21,15,38,0.08)] relative overflow-hidden">
         {/* Ambient Top Glow */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-purple-100/60 dark:bg-purple-950/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-80 h-80 bg-[#EEF0FF] dark:bg-purple-950/20 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#E3E8EE] dark:border-[#233044]">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[#7c3aed] dark:text-purple-300 text-xs font-bold mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF0FF] dark:bg-purple-950/40 border border-[#D4D0FA] dark:border-purple-800 text-[#3B30C4] dark:text-purple-300 text-xs font-bold mb-2">
               <Radio className="h-3.5 w-3.5 animate-pulse" />
               <span>Interactive Telephony Preview</span>
             </div>
-            <h2 className="font-['Bricolage_Grotesque',sans-serif] text-2xl sm:text-3xl font-bold text-[#150f26] dark:text-white">
+            <h2 className="font-sans text-2xl sm:text-3xl font-bold text-[#0A2540] dark:text-white">
               Listen to Autonomous Patient Conversations
             </h2>
-            <p className="text-xs sm:text-sm text-[#625b7e] dark:text-[#a29bc2] mt-1">
+            <p className="text-xs sm:text-sm text-[#5B6B7F] dark:text-[#6B7A8C] mt-1">
               Select a clinical scenario below to see how our voice model converses, checks live shifts, and books slots.
             </p>
           </div>
@@ -247,8 +247,8 @@ export const HomePage: React.FC = () => {
                 onClick={() => setActiveScenarioId(sc.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   activeScenarioId === sc.id
-                    ? "bg-[#7c3aed] text-white shadow-md shadow-purple-600/30 scale-102"
-                    : "bg-[#f3f0fb] dark:bg-[#1a1530] text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white border border-[#e6e0f5] dark:border-[#2b2347]"
+                    ? "bg-[#5144E0] text-white shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] scale-102"
+                    : "bg-[#F6F9FC] dark:bg-[#162032] text-[#5B6B7F] dark:text-[#6B7A8C] hover:text-[#0A2540] dark:hover:text-white border border-[#E3E8EE] dark:border-[#233044]"
                 }`}
               >
                 <span>{sc.title}</span>
@@ -260,10 +260,10 @@ export const HomePage: React.FC = () => {
         {/* Live Call Simulator Visualizer */}
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 pt-6">
           {/* Left Column: Call Metadata & Audio Equalizer */}
-          <div className="lg:col-span-5 rounded-2xl bg-[#faf8fe] dark:bg-[#181329] border border-[#e6e0f5] dark:border-[#2b2347] p-5 flex flex-col justify-between space-y-5">
+          <div className="lg:col-span-5 rounded-[12px] bg-[#F6F9FC] dark:bg-[#0A2540] border border-[#E3E8EE] dark:border-[#233044] p-5 flex flex-col justify-between space-y-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] font-semibold">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#5B6B7F] dark:text-[#6B7A8C] font-semibold">
                   Active Call Session
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
@@ -273,57 +273,57 @@ export const HomePage: React.FC = () => {
               </div>
 
               {/* Caller Card */}
-              <div className="p-3.5 rounded-xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 flex items-center justify-center font-bold text-sm">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4] dark:text-purple-300 flex items-center justify-center font-bold text-sm">
                   <PhoneCall className="h-5 w-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-[#150f26] dark:text-white flex items-center gap-2">
+                  <div className="text-xs font-bold text-[#0A2540] dark:text-white flex items-center gap-2">
                     <span>+91 98765 43210</span>
-                    <span className="text-[10px] px-2 py-0.2 rounded-md bg-purple-50 dark:bg-purple-950 text-[#7c3aed] font-mono">
+                    <span className="text-[10px] px-2 py-0.2 rounded-md bg-[#EEF0FF] dark:bg-purple-950 text-[#3B30C4] font-mono">
                       Inbound
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">{activeScenario.lang}</div>
+                  <div className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">{activeScenario.lang}</div>
                 </div>
               </div>
 
               {/* Audio Waveform Equalizer */}
-              <div className="p-4 rounded-xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] space-y-3">
-                <div className="flex items-center justify-between text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                  <span className="flex items-center gap-1.5 font-semibold text-[#150f26] dark:text-white">
-                    <Volume2 className="h-3.5 w-3.5 text-[#7c3aed]" />
+              <div className="p-4 rounded-xl bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] space-y-3">
+                <div className="flex items-center justify-between text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#0A2540] dark:text-white">
+                    <Volume2 className="h-3.5 w-3.5 text-[#3B30C4]" />
                     <span>Neural Voice Waveform</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsPlayingAudio(!isPlayingAudio)}
-                    className="text-[11px] font-mono text-[#7c3aed] hover:underline cursor-pointer"
+                    className="text-[11px] font-mono text-[#3B30C4] hover:underline cursor-pointer"
                   >
                     {isPlayingAudio ? "Mute Visualizer" : "Animate Visualizer"}
                   </button>
                 </div>
 
-                <div className="h-12 flex items-center justify-center gap-1.5 px-4 bg-[#faf8fe] dark:bg-[#181329] rounded-lg">
+                <div className="h-12 flex items-center justify-center gap-1.5 px-4 bg-[#F6F9FC] dark:bg-[#0A2540] rounded-lg">
                   {isPlayingAudio ? (
                     <>
-                      <span className="w-1.5 rounded-full bg-[#7c3aed] animate-soundwave-1" />
-                      <span className="w-1.5 rounded-full bg-[#9333ea] animate-soundwave-2" />
-                      <span className="w-1.5 rounded-full bg-[#a855f7] animate-soundwave-3" />
-                      <span className="w-1.5 rounded-full bg-[#7c3aed] animate-soundwave-4" />
-                      <span className="w-1.5 rounded-full bg-[#c084fc] animate-soundwave-5" />
-                      <span className="w-1.5 rounded-full bg-[#9333ea] animate-soundwave-6" />
-                      <span className="w-1.5 rounded-full bg-[#7c3aed] animate-soundwave-7" />
-                      <span className="w-1.5 rounded-full bg-[#a855f7] animate-soundwave-2" />
-                      <span className="w-1.5 rounded-full bg-[#9333ea] animate-soundwave-4" />
-                      <span className="w-1.5 rounded-full bg-[#7c3aed] animate-soundwave-1" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-1" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-2" />
+                      <span className="w-1.5 rounded-full bg-[#635BFF] animate-soundwave-3" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-4" />
+                      <span className="w-1.5 rounded-full bg-[#818CF8] animate-soundwave-5" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-6" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-7" />
+                      <span className="w-1.5 rounded-full bg-[#635BFF] animate-soundwave-2" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-4" />
+                      <span className="w-1.5 rounded-full bg-[#5144E0] animate-soundwave-1" />
                     </>
                   ) : (
-                    <span className="text-xs text-[#625b7e] font-mono">Audio waveform paused</span>
+                    <span className="text-xs text-[#5B6B7F] font-mono">Audio waveform paused</span>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#625b7e] dark:text-[#a29bc2] pt-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#5B6B7F] dark:text-[#6B7A8C] pt-1">
                   <span>Latency: ~{activeScenario.latencyMs}ms</span>
                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Loss: 0.0%</span>
                 </div>
@@ -331,27 +331,27 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Verified Lock Action */}
-            <div className="p-3.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/60 space-y-1.5">
+            <div className="p-3.5 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/30 border border-[#D4D0FA] dark:border-purple-800/60 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#7c3aed] dark:text-purple-300 flex items-center gap-1.5">
+                <span className="font-bold text-[#3B30C4] dark:text-purple-300 flex items-center gap-1.5">
                   <CalendarCheck2 className="h-3.5 w-3.5" />
                   <span>Transactional Slot Lock</span>
                 </span>
                 <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">VERIFIED</span>
               </div>
-              <div className="text-xs text-[#150f26] dark:text-white font-semibold">
+              <div className="text-xs text-[#0A2540] dark:text-white font-semibold">
                 {activeScenario.verifiedDoctor} &bull; {activeScenario.slotBooked}
               </div>
-              <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+              <div className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">
                 Department: {activeScenario.department} &bull; Fee: {activeScenario.fee}
               </div>
             </div>
           </div>
 
           {/* Right Column: Real-Time Dialogue Transcript */}
-          <div className="lg:col-span-7 rounded-2xl bg-[#faf8fe] dark:bg-[#181329] border border-[#e6e0f5] dark:border-[#2b2347] p-5 flex flex-col justify-between space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#e6e0f5] dark:border-[#2b2347]">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] font-semibold">
+          <div className="lg:col-span-7 rounded-[12px] bg-[#F6F9FC] dark:bg-[#0A2540] border border-[#E3E8EE] dark:border-[#233044] p-5 flex flex-col justify-between space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E3E8EE] dark:border-[#233044]">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#5B6B7F] dark:text-[#6B7A8C] font-semibold">
                 Multi-Turn Telephony Dialogue
               </span>
               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${activeScenario.badgeColor}`}>
@@ -363,14 +363,14 @@ export const HomePage: React.FC = () => {
             <div className="space-y-3.5 py-1">
               {/* Turn 1: Patient */}
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#e6e0f5] dark:bg-[#2b2347] flex items-center justify-center text-[#150f26] dark:text-white shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-xl bg-[#E3E8EE] dark:bg-[#233044] flex items-center justify-center text-[#0A2540] dark:text-white shrink-0 mt-0.5">
                   <User className="h-4 w-4" />
                 </div>
                 <div className="space-y-1 max-w-[85%]">
-                  <div className="text-[11px] font-bold text-[#625b7e] dark:text-[#a29bc2]">
+                  <div className="text-[11px] font-bold text-[#5B6B7F] dark:text-[#6B7A8C]">
                     {activeScenario.patientPrompt}
                   </div>
-                  <div className="p-3.5 rounded-2xl rounded-tl-sm bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white font-medium leading-relaxed shadow-xs">
+                  <div className="p-3.5 rounded-[12px] rounded-tl-sm bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white font-medium leading-relaxed shadow-xs">
                     &ldquo;{activeScenario.patientLangText}&rdquo;
                   </div>
                 </div>
@@ -378,17 +378,17 @@ export const HomePage: React.FC = () => {
 
               {/* Turn 2: Agent */}
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#9333ea] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5144E0] to-[#5144E0] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
                   <Bot className="h-4 w-4" />
                 </div>
                 <div className="space-y-1 max-w-[90%]">
-                  <div className="text-[11px] font-bold text-[#7c3aed] dark:text-purple-300 flex items-center gap-1.5">
+                  <div className="text-[11px] font-bold text-[#3B30C4] dark:text-purple-300 flex items-center gap-1.5">
                     <span>{activeScenario.agentResponse}</span>
-                    <span className="text-[10px] font-mono font-normal text-[#625b7e] dark:text-[#a29bc2]">
+                    <span className="text-[10px] font-mono font-normal text-[#5B6B7F] dark:text-[#6B7A8C]">
                       ({activeScenario.latencyMs}ms STT+LLM+TTS)
                     </span>
                   </div>
-                  <div className="p-3.5 rounded-2xl rounded-tl-sm bg-gradient-to-r from-purple-50 to-indigo-50/50 dark:from-[#201938] dark:to-[#1a1530] border border-purple-200/80 dark:border-purple-800/80 text-xs sm:text-sm text-[#150f26] dark:text-white font-medium leading-relaxed shadow-xs">
+                  <div className="p-3.5 rounded-[12px] rounded-tl-sm bg-gradient-to-r from-purple-50 to-indigo-50/50 dark:from-[#162032] dark:to-[#162032] border border-[#D4D0FA] dark:border-purple-800/80 text-xs sm:text-sm text-[#0A2540] dark:text-white font-medium leading-relaxed shadow-xs">
                     &ldquo;{activeScenario.agentLangText}&rdquo;
                   </div>
                 </div>
@@ -396,13 +396,13 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Bottom Actions inside Simulator */}
-            <div className="pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-between text-xs">
-              <span className="text-[#625b7e] dark:text-[#a29bc2] text-[11px]">
+            <div className="pt-3 border-t border-[#E3E8EE] dark:border-[#233044] flex items-center justify-between text-xs">
+              <span className="text-[#5B6B7F] dark:text-[#6B7A8C] text-[11px]">
                 Auto-generates appointment in PostgreSQL + SMS trigger
               </span>
               <Link
                 to="/hospital?tab=voice"
-                className="font-bold text-[#7c3aed] dark:text-purple-300 hover:underline flex items-center gap-1 text-xs"
+                className="font-bold text-[#3B30C4] dark:text-purple-300 hover:underline flex items-center gap-1 text-xs"
               >
                 <span>Launch Interactive Voice Mic &rarr;</span>
               </Link>
@@ -415,42 +415,42 @@ export const HomePage: React.FC = () => {
           3. METRICS & IMPACT STATS
           ========================================================================= */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-purple-300 dark:hover:border-purple-800 transition-all text-center space-y-1.5">
-          <div className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl font-bold text-[#7c3aed] dark:text-purple-400">
+        <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] dark:hover:border-purple-800 transition-all text-center space-y-1.5">
+          <div className="font-sans text-3xl sm:text-4xl font-bold text-[#3B30C4] dark:text-purple-400">
             &lt; 800ms
           </div>
-          <div className="text-xs sm:text-sm font-bold text-[#150f26] dark:text-white">Streaming Voice Latency</div>
-          <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+          <div className="text-xs sm:text-sm font-bold text-[#0A2540] dark:text-white">Streaming Voice Latency</div>
+          <p className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">
             Speech-to-text, LLM sentence chunking &amp; neural TTS pipeline
           </p>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-emerald-300 dark:hover:border-emerald-800 transition-all text-center space-y-1.5">
-          <div className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl font-bold text-emerald-600 dark:text-emerald-400">
+        <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-emerald-300 dark:hover:border-emerald-800 transition-all text-center space-y-1.5">
+          <div className="font-sans text-3xl sm:text-4xl font-bold text-emerald-600 dark:text-emerald-400">
             0%
           </div>
-          <div className="text-xs sm:text-sm font-bold text-[#150f26] dark:text-white">Double-Booking Collisions</div>
-          <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+          <div className="text-xs sm:text-sm font-bold text-[#0A2540] dark:text-white">Double-Booking Collisions</div>
+          <p className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">
             ACID transaction locks prevent concurrent slot conflicts
           </p>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-indigo-300 dark:hover:border-indigo-800 transition-all text-center space-y-1.5">
-          <div className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl font-bold text-indigo-600 dark:text-indigo-400">
+        <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-indigo-300 dark:hover:border-indigo-800 transition-all text-center space-y-1.5">
+          <div className="font-sans text-3xl sm:text-4xl font-bold text-indigo-600 dark:text-indigo-400">
             3 Dialects
           </div>
-          <div className="text-xs sm:text-sm font-bold text-[#150f26] dark:text-white">Hindi, Hinglish &amp; English</div>
-          <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+          <div className="text-xs sm:text-sm font-bold text-[#0A2540] dark:text-white">Hindi, Hinglish &amp; English</div>
+          <p className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">
             Seamless linguistic code-switching during natural patient calls
           </p>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-pink-300 dark:hover:border-pink-800 transition-all text-center space-y-1.5">
-          <div className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl font-bold text-pink-600 dark:text-pink-400">
+        <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-pink-300 dark:hover:border-pink-800 transition-all text-center space-y-1.5">
+          <div className="font-sans text-3xl sm:text-4xl font-bold text-pink-600 dark:text-pink-400">
             24 / 7
           </div>
-          <div className="text-xs sm:text-sm font-bold text-[#150f26] dark:text-white">Autonomous Dispatch</div>
-          <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+          <div className="text-xs sm:text-sm font-bold text-[#0A2540] dark:text-white">Autonomous Dispatch</div>
+          <p className="text-[11px] text-[#5B6B7F] dark:text-[#6B7A8C]">
             Never miss after-hours appointment calls or triage opportunities
           </p>
         </div>
@@ -461,44 +461,44 @@ export const HomePage: React.FC = () => {
           ========================================================================= */}
       <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[#7c3aed] dark:text-purple-300 text-xs font-bold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF0FF] dark:bg-purple-950/40 border border-[#D4D0FA] dark:border-purple-800 text-[#3B30C4] dark:text-purple-300 text-xs font-bold">
             <Layers className="h-3.5 w-3.5" />
             <span>Under The Hood</span>
           </div>
-          <h2 className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl font-bold text-[#150f26] dark:text-white">
+          <h2 className="font-sans text-3xl sm:text-4xl font-bold text-[#0A2540] dark:text-white">
             How The Clinical Voice Engine Operates
           </h2>
-          <p className="text-xs sm:text-sm text-[#625b7e] dark:text-[#a29bc2]">
+          <p className="text-xs sm:text-sm text-[#5B6B7F] dark:text-[#6B7A8C]">
             Every patient call flows through a synchronized multi-stage pipeline designed for extreme low-latency and medical safety.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {/* Step 1 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-3 relative">
-            <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 flex items-center justify-center font-bold text-sm">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm space-y-3 relative">
+            <div className="w-9 h-9 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4] dark:text-purple-300 flex items-center justify-center font-bold text-sm">
               01
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-base font-bold text-[#0A2540] dark:text-white">
               Streaming Audio Ingestion &amp; STT
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Inbound and outbound telephone audio streams are captured with sub-millisecond voice activity detection (VAD) and converted to text in real-time.
             </p>
-            <div className="pt-2 text-[11px] font-mono font-semibold text-[#7c3aed]">
+            <div className="pt-2 text-[11px] font-mono font-semibold text-[#3B30C4]">
               Audio Frame Chunking &bull; 16kHz
             </div>
           </div>
 
           {/* Step 2 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-3 relative">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm space-y-3 relative">
             <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center font-bold text-sm">
               02
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-base font-bold text-[#0A2540] dark:text-white">
               Clinical Guardrails &amp; Intent Analysis
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Medical triage guardrails identify urgent symptoms immediately. Routine appointment intents extract doctor name, preferred day, and slot duration.
             </p>
             <div className="pt-2 text-[11px] font-mono font-semibold text-indigo-600">
@@ -507,14 +507,14 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Step 3 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-3 relative">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm space-y-3 relative">
             <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center font-bold text-sm">
               03
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-base font-bold text-[#0A2540] dark:text-white">
               Shift Roster &amp; Slot Transaction
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               The engine queries the hospital&apos;s weekly calendar and the physician&apos;s active shifts. If open, the slot is locked atomically with PostgreSQL advisory locks.
             </p>
             <div className="pt-2 text-[11px] font-mono font-semibold text-emerald-600">
@@ -523,14 +523,14 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Step 4 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-3 relative">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm space-y-3 relative">
             <div className="w-9 h-9 rounded-xl bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-300 flex items-center justify-center font-bold text-sm">
               04
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-base font-bold text-[#0A2540] dark:text-white">
               Neural TTS Synthesis &amp; Confirmation
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Sentence-by-sentence streaming neural TTS synthesizes a natural voice confirmation back to the patient. Instant WhatsApp/SMS booking receipt dispatched.
             </p>
             <div className="pt-2 text-[11px] font-mono font-semibold text-pink-600">
@@ -545,93 +545,93 @@ export const HomePage: React.FC = () => {
           ========================================================================= */}
       <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[#7c3aed] dark:text-purple-300 text-xs font-bold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF0FF] dark:bg-purple-950/40 border border-[#D4D0FA] dark:border-purple-800 text-[#3B30C4] dark:text-purple-300 text-xs font-bold">
             <Sparkles className="h-3.5 w-3.5" />
             <span>Complete Hospital Suite</span>
           </div>
-          <h2 className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl font-bold text-[#150f26] dark:text-white">
+          <h2 className="font-sans text-3xl sm:text-4xl font-bold text-[#0A2540] dark:text-white">
             Built For Real Hospital Operations
           </h2>
-          <p className="text-xs sm:text-sm text-[#625b7e] dark:text-[#a29bc2]">
+          <p className="text-xs sm:text-sm text-[#5B6B7F] dark:text-[#6B7A8C]">
             Every tool required to administer your hospital profile, doctor shifts, telephony dispatch, and patient analytics in one unified workspace.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* Card 1 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-purple-300 dark:hover:border-purple-800 transition-all space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 flex items-center justify-center">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] dark:hover:border-purple-800 transition-all space-y-3">
+            <div className="w-10 h-10 rounded-[12px] bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4] dark:text-purple-300 flex items-center justify-center">
               <Clock className="h-5 w-5" />
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-lg font-bold text-[#0A2540] dark:text-white">
               Weekly Operating Calendar
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Set comprehensive 7-day hospital hours with instant presets (Mon-Fri 9-5, Mon-Sat 9-6, All 7 Days). Toggle individual days off or update open/close times anytime.
             </p>
           </div>
 
           {/* Card 2 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-purple-300 dark:hover:border-purple-800 transition-all space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 flex items-center justify-center">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] dark:hover:border-purple-800 transition-all space-y-3">
+            <div className="w-10 h-10 rounded-[12px] bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4] dark:text-purple-300 flex items-center justify-center">
               <Stethoscope className="h-5 w-5" />
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-lg font-bold text-[#0A2540] dark:text-white">
               Doctor Shifts &amp; Slot Duration
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Configure per-doctor consultation fees (₹300 - ₹1500+), slot durations (15m, 30m, 45m, 60m), and weekly shift rosters for Cardiology, Pediatrics, Orthopedics, and more.
             </p>
           </div>
 
           {/* Card 3 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-emerald-300 dark:hover:border-emerald-800 transition-all space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-emerald-300 dark:hover:border-emerald-800 transition-all space-y-3">
+            <div className="w-10 h-10 rounded-[12px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-lg font-bold text-[#0A2540] dark:text-white">
               Zero-Collision Locks
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Transactional database locks eliminate double bookings. Even when hundreds of callers dial in at peak morning hours, every slot allocation is collision-free.
             </p>
           </div>
 
           {/* Card 4 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-red-300 dark:hover:border-red-800 transition-all space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-300 flex items-center justify-center">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-red-300 dark:hover:border-red-800 transition-all space-y-3">
+            <div className="w-10 h-10 rounded-[12px] bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-300 flex items-center justify-center">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-lg font-bold text-[#0A2540] dark:text-white">
               Emergency Hotline Triage
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Dedicated emergency routing connects severe symptoms directly to your 24/7 casualty desk with priority SIP routing, dispatching instant ambulance notifications.
             </p>
           </div>
 
           {/* Card 5 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-blue-300 dark:hover:border-blue-800 transition-all space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 flex items-center justify-center">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-blue-300 dark:hover:border-blue-800 transition-all space-y-3">
+            <div className="w-10 h-10 rounded-[12px] bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 flex items-center justify-center">
               <Activity className="h-5 w-5" />
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-lg font-bold text-[#0A2540] dark:text-white">
               Voice Playground &amp; Diagnostics
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Test and calibrate voice models directly in browser with real mic audio before routing live telephony. View raw latency breakdown and debug thought logs.
             </p>
           </div>
 
           {/* Card 6 */}
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-purple-300 dark:hover:border-purple-800 transition-all space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 flex items-center justify-center">
+          <div className="p-6 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] dark:hover:border-purple-800 transition-all space-y-3">
+            <div className="w-10 h-10 rounded-[12px] bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4] dark:text-purple-300 flex items-center justify-center">
               <Layers className="h-5 w-5" />
             </div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-lg font-bold text-[#0A2540] dark:text-white">
               HIPAA-Aligned Multi-Tenancy
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed">
               Strict multi-tenant architecture with PostgreSQL tenant isolation, JWT authentication, role-based access control, and encrypted patient call metadata.
             </p>
           </div>
@@ -641,12 +641,12 @@ export const HomePage: React.FC = () => {
       {/* =========================================================================
           6. COMPARISON MATRIX (RECEPTIONIST VS AI VOICE AGENT)
           ========================================================================= */}
-      <section className="rounded-3xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#120e1f] p-6 sm:p-10 shadow-sm space-y-6">
+      <section className="rounded-[12px] border border-[#E3E8EE] dark:border-[#233044] bg-white dark:bg-[#0F172A] p-6 sm:p-10 shadow-sm space-y-6">
         <div className="text-center max-w-xl mx-auto space-y-2">
-          <h2 className="font-['Bricolage_Grotesque',sans-serif] text-2xl sm:text-3xl font-bold text-[#150f26] dark:text-white">
+          <h2 className="font-sans text-2xl sm:text-3xl font-bold text-[#0A2540] dark:text-white">
             Traditional Front Desk vs Hospital Voice Agent
           </h2>
-          <p className="text-xs sm:text-sm text-[#625b7e] dark:text-[#a29bc2]">
+          <p className="text-xs sm:text-sm text-[#5B6B7F] dark:text-[#6B7A8C]">
             Why hospitals switch from manual phone reception to autonomous AI voice dispatch.
           </p>
         </div>
@@ -654,36 +654,36 @@ export const HomePage: React.FC = () => {
         <div className="overflow-x-auto pt-2">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-[#e6e0f5] dark:border-[#2b2347] text-[11px] font-mono uppercase text-[#625b7e] dark:text-[#a29bc2]">
+              <tr className="border-b border-[#E3E8EE] dark:border-[#233044] text-[11px] font-mono uppercase text-[#5B6B7F] dark:text-[#6B7A8C]">
                 <th className="py-3 px-4 font-bold">Metric / Capability</th>
                 <th className="py-3 px-4 font-bold text-red-500">Traditional Front Desk</th>
-                <th className="py-3 px-4 font-bold text-[#7c3aed] dark:text-purple-300">Hospital Voice Agent</th>
+                <th className="py-3 px-4 font-bold text-[#3B30C4] dark:text-purple-300">Hospital Voice Agent</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e6e0f5]/60 dark:divide-[#2b2347]/60">
-              <tr className="hover:bg-[#faf8fe] dark:hover:bg-[#181329] transition-colors">
-                <td className="py-3.5 px-4 font-bold text-[#150f26] dark:text-white">Concurrent Caller Handling</td>
-                <td className="py-3.5 px-4 text-[#625b7e] dark:text-[#a29bc2]">1 caller per staff member (busy tones)</td>
+            <tbody className="divide-y divide-[#E3E8EE]/60 dark:divide-[#233044]/60">
+              <tr className="hover:bg-[#F6F9FC] dark:hover:bg-[#0A2540] transition-colors">
+                <td className="py-3.5 px-4 font-bold text-[#0A2540] dark:text-white">Concurrent Caller Handling</td>
+                <td className="py-3.5 px-4 text-[#5B6B7F] dark:text-[#6B7A8C]">1 caller per staff member (busy tones)</td>
                 <td className="py-3.5 px-4 font-semibold text-emerald-600 dark:text-emerald-400">Unlimited simultaneous callers</td>
               </tr>
-              <tr className="hover:bg-[#faf8fe] dark:hover:bg-[#181329] transition-colors">
-                <td className="py-3.5 px-4 font-bold text-[#150f26] dark:text-white">After-Hours &amp; Weekend Booking</td>
-                <td className="py-3.5 px-4 text-[#625b7e] dark:text-[#a29bc2]">Voicemail / Unanswered calls</td>
+              <tr className="hover:bg-[#F6F9FC] dark:hover:bg-[#0A2540] transition-colors">
+                <td className="py-3.5 px-4 font-bold text-[#0A2540] dark:text-white">After-Hours &amp; Weekend Booking</td>
+                <td className="py-3.5 px-4 text-[#5B6B7F] dark:text-[#6B7A8C]">Voicemail / Unanswered calls</td>
                 <td className="py-3.5 px-4 font-semibold text-emerald-600 dark:text-emerald-400">24/7 Full booking &amp; emergency routing</td>
               </tr>
-              <tr className="hover:bg-[#faf8fe] dark:hover:bg-[#181329] transition-colors">
-                <td className="py-3.5 px-4 font-bold text-[#150f26] dark:text-white">Multilingual Dialect Support</td>
-                <td className="py-3.5 px-4 text-[#625b7e] dark:text-[#a29bc2]">Limited by individual staff languages</td>
+              <tr className="hover:bg-[#F6F9FC] dark:hover:bg-[#0A2540] transition-colors">
+                <td className="py-3.5 px-4 font-bold text-[#0A2540] dark:text-white">Multilingual Dialect Support</td>
+                <td className="py-3.5 px-4 text-[#5B6B7F] dark:text-[#6B7A8C]">Limited by individual staff languages</td>
                 <td className="py-3.5 px-4 font-semibold text-emerald-600 dark:text-emerald-400">Fluent Hindi, Hinglish, English</td>
               </tr>
-              <tr className="hover:bg-[#faf8fe] dark:hover:bg-[#181329] transition-colors">
-                <td className="py-3.5 px-4 font-bold text-[#150f26] dark:text-white">Double-Booking Risk</td>
-                <td className="py-3.5 px-4 text-[#625b7e] dark:text-[#a29bc2]">High during peak morning call spikes</td>
+              <tr className="hover:bg-[#F6F9FC] dark:hover:bg-[#0A2540] transition-colors">
+                <td className="py-3.5 px-4 font-bold text-[#0A2540] dark:text-white">Double-Booking Risk</td>
+                <td className="py-3.5 px-4 text-[#5B6B7F] dark:text-[#6B7A8C]">High during peak morning call spikes</td>
                 <td className="py-3.5 px-4 font-semibold text-emerald-600 dark:text-emerald-400">0% (ACID Transactional Lock)</td>
               </tr>
-              <tr className="hover:bg-[#faf8fe] dark:hover:bg-[#181329] transition-colors">
-                <td className="py-3.5 px-4 font-bold text-[#150f26] dark:text-white">Average Call Hold Time</td>
-                <td className="py-3.5 px-4 text-[#625b7e] dark:text-[#a29bc2]">2 to 8 minutes on hold</td>
+              <tr className="hover:bg-[#F6F9FC] dark:hover:bg-[#0A2540] transition-colors">
+                <td className="py-3.5 px-4 font-bold text-[#0A2540] dark:text-white">Average Call Hold Time</td>
+                <td className="py-3.5 px-4 text-[#5B6B7F] dark:text-[#6B7A8C]">2 to 8 minutes on hold</td>
                 <td className="py-3.5 px-4 font-semibold text-emerald-600 dark:text-emerald-400">0 seconds (Immediate pickup)</td>
               </tr>
             </tbody>
@@ -697,10 +697,10 @@ export const HomePage: React.FC = () => {
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-['Bricolage_Grotesque',sans-serif] text-xl font-bold text-[#150f26] dark:text-white">
+            <h3 className="font-sans text-xl font-bold text-[#0A2540] dark:text-white">
               Live Infrastructure Telemetry
             </h3>
-            <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+            <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
               Real-time health status of backend micro-services and persistent databases.
             </p>
           </div>
@@ -712,21 +712,21 @@ export const HomePage: React.FC = () => {
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {/* Core API Service */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-[#7c3aed] transition-all">
+          <div className="p-5 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] transition-all">
             <div className="flex items-center justify-between pb-3">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] font-semibold">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#5B6B7F] dark:text-[#6B7A8C] font-semibold">
                 Core API Service
               </span>
-              <div className="p-2 rounded-xl bg-purple-100/60 dark:bg-purple-950/60 text-[#7c3aed]">
+              <div className="p-2 rounded-xl bg-[#EEF0FF] dark:bg-purple-950/60 text-[#3B30C4]">
                 <Server className="h-4 w-4" />
               </div>
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="font-['Bricolage_Grotesque',sans-serif] text-xl font-bold text-[#150f26] dark:text-white">
+              <span className="font-sans text-xl font-bold text-[#0A2540] dark:text-white">
                 FastAPI Monolith
               </span>
               {isLoading ? (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-[#625b7e]">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-[#5B6B7F]">
                   Checking...
                 </span>
               ) : health?.status === "healthy" ? (
@@ -739,15 +739,15 @@ export const HomePage: React.FC = () => {
                 </span>
               )}
             </div>
-            <p className="mt-2 text-xs text-[#625b7e] dark:text-[#a29bc2]">
+            <p className="mt-2 text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
               Async runtime with Pydantic validation, JWT RBAC security, and multi-tenant isolation.
             </p>
           </div>
 
           {/* Database Layer */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-[#7c3aed] transition-all">
+          <div className="p-5 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] transition-all">
             <div className="flex items-center justify-between pb-3">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] font-semibold">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#5B6B7F] dark:text-[#6B7A8C] font-semibold">
                 Data Tier
               </span>
               <div className="p-2 rounded-xl bg-emerald-100/60 dark:bg-emerald-950/60 text-emerald-600">
@@ -755,22 +755,22 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="font-['Bricolage_Grotesque',sans-serif] text-xl font-bold text-[#150f26] dark:text-white">
+              <span className="font-sans text-xl font-bold text-[#0A2540] dark:text-white">
                 PostgreSQL 16
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#d1fae5] dark:bg-[rgba(16,185,129,0.16)] text-[#059669] dark:text-[#34d399] flex items-center gap-1 font-mono">
                 <CheckCircle2 className="h-3 w-3" /> Ready
               </span>
             </div>
-            <p className="mt-2 text-xs text-[#625b7e] dark:text-[#a29bc2]">
+            <p className="mt-2 text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
               6 normalized relational tables: tenants, users, operating hours, doctors &amp; availabilities.
             </p>
           </div>
 
           {/* Task Queue Layer */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm hover:border-[#7c3aed] transition-all sm:col-span-2 lg:col-span-1">
+          <div className="p-5 rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] shadow-sm hover:border-[#5144E0] transition-all sm:col-span-2 lg:col-span-1">
             <div className="flex items-center justify-between pb-3">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] font-semibold">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#5B6B7F] dark:text-[#6B7A8C] font-semibold">
                 Call Task Queue
               </span>
               <div className="p-2 rounded-xl bg-indigo-100/60 dark:bg-indigo-950/60 text-indigo-600">
@@ -778,14 +778,14 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <span className="font-['Bricolage_Grotesque',sans-serif] text-xl font-bold text-[#150f26] dark:text-white">
+              <span className="font-sans text-xl font-bold text-[#0A2540] dark:text-white">
                 Redis 7 + Arq
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#d1fae5] dark:bg-[rgba(16,185,129,0.16)] text-[#059669] dark:text-[#34d399] flex items-center gap-1 font-mono">
                 <CheckCircle2 className="h-3 w-3" /> Ready
               </span>
             </div>
-            <p className="mt-2 text-xs text-[#625b7e] dark:text-[#a29bc2]">
+            <p className="mt-2 text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
               Low-latency distributed task queue for scheduling and retrying automated patient calls.
             </p>
           </div>
@@ -797,10 +797,10 @@ export const HomePage: React.FC = () => {
           ========================================================================= */}
       <section className="max-w-3xl mx-auto space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[#7c3aed] dark:text-purple-300 text-xs font-bold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF0FF] dark:bg-purple-950/40 border border-[#D4D0FA] dark:border-purple-800 text-[#3B30C4] dark:text-purple-300 text-xs font-bold">
             <span>Hospital FAQ</span>
           </div>
-          <h2 className="font-['Bricolage_Grotesque',sans-serif] text-2xl sm:text-3xl font-bold text-[#150f26] dark:text-white">
+          <h2 className="font-sans text-2xl sm:text-3xl font-bold text-[#0A2540] dark:text-white">
             Frequently Asked Questions
           </h2>
         </div>
@@ -809,22 +809,22 @@ export const HomePage: React.FC = () => {
           {FAQS.map((faq, idx) => (
             <div
               key={faq.q}
-              className="rounded-2xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#120e1f] overflow-hidden transition-all shadow-xs"
+              className="rounded-[12px] border border-[#E3E8EE] dark:border-[#233044] bg-white dark:bg-[#0F172A] overflow-hidden transition-all shadow-xs"
             >
               <button
                 type="button"
                 onClick={() => setOpenFaqIndex(openFaqIndex === idx ? null : idx)}
-                className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-[#150f26] dark:text-white hover:text-[#7c3aed] transition-colors cursor-pointer"
+                className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-[#0A2540] dark:text-white hover:text-[#3B30C4] transition-colors cursor-pointer"
               >
                 <span>{faq.q}</span>
                 <ChevronDown
-                  className={`h-4 w-4 text-[#7c3aed] shrink-0 transition-transform duration-200 ${
+                  className={`h-4 w-4 text-[#3B30C4] shrink-0 transition-transform duration-200 ${
                     openFaqIndex === idx ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {openFaqIndex === idx && (
-                <div className="px-4 sm:px-5 pb-5 text-xs text-[#625b7e] dark:text-[#a29bc2] leading-relaxed border-t border-[#e6e0f5]/60 dark:border-[#2b2347]/60 pt-3">
+                <div className="px-4 sm:px-5 pb-5 text-xs text-[#5B6B7F] dark:text-[#6B7A8C] leading-relaxed border-t border-[#E3E8EE]/60 dark:border-[#233044]/60 pt-3">
                   {faq.a}
                 </div>
               )}
@@ -836,7 +836,7 @@ export const HomePage: React.FC = () => {
       {/* =========================================================================
           9. FINAL HIGH-CONVERSION CTA BANNER
           ========================================================================= */}
-      <section className="relative rounded-3xl bg-gradient-to-br from-[#6d28d9] via-[#7c3aed] to-[#9333ea] p-8 sm:p-12 text-white shadow-xl shadow-purple-600/25 overflow-hidden text-center">
+      <section className="relative rounded-[12px] bg-gradient-to-br from-[#5144E0] via-[#5144E0] to-[#5144E0] p-8 sm:p-12 text-white shadow-xl shadow-[0_1px_2px_rgba(81,68,224,0.3)] overflow-hidden text-center">
         {/* Glow Spheres inside banner */}
         <div className="absolute -top-24 -left-24 w-80 h-80 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-pink-400/20 rounded-full blur-2xl pointer-events-none" />
@@ -847,7 +847,7 @@ export const HomePage: React.FC = () => {
             <span>Modernize Your Medical Phone Operations Today</span>
           </div>
 
-          <h2 className="font-['Bricolage_Grotesque',sans-serif] text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight">
+          <h2 className="font-sans text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight">
             Ready to Automate Your Hospital Line?
           </h2>
 
@@ -859,7 +859,7 @@ export const HomePage: React.FC = () => {
             <Link to="/register">
               <button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-xs font-bold text-[#6d28d9] bg-white shadow-lg hover:bg-purple-50 active:scale-95 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-[12px] px-6 py-3.5 text-xs font-bold text-[#3B30C4] bg-white shadow-lg hover:bg-[#EEF0FF] active:scale-95 transition-all cursor-pointer"
               >
                 <span>Register Hospital Workspace</span>
                 <ArrowRight className="h-4 w-4" />
@@ -869,7 +869,7 @@ export const HomePage: React.FC = () => {
             <Link to="/hospital">
               <button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-xs font-bold text-white border border-white/40 bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-[12px] px-6 py-3.5 text-xs font-bold text-white border border-white/40 bg-white/10 hover:bg-white/20 backdrop-blur-md transition-all cursor-pointer"
               >
                 <LayoutDashboard className="h-4 w-4" />
                 <span>Go to Dashboard</span>

@@ -5,7 +5,6 @@ import {
   Clock,
   Phone,
   UserCheck,
-  Sparkles,
   RefreshCw,
   Search,
   X,
@@ -162,7 +161,7 @@ const DonutPieChart: React.FC<{
 
   if (validData.length === 0) {
     return (
-      <div className="flex items-center justify-center h-24 text-xs text-[#625b7e] dark:text-[#a29bc2]">
+      <div className="flex items-center justify-center h-20 text-[12.5px] text-[#5B6B7F] bg-[#F6F9FC] rounded-[8px] border border-[#E3E8EE]">
         No data for selected time range
       </div>
     );
@@ -177,9 +176,8 @@ const DonutPieChart: React.FC<{
             cy="50"
             r={radius}
             fill="transparent"
-            stroke="currentColor"
+            stroke="#EEF2F6"
             strokeWidth="14"
-            className="text-gray-100 dark:text-white/5"
           />
           {validData.map((item, idx) => {
             const strokeDash = (item.percentage / 100) * circumference;
@@ -204,7 +202,7 @@ const DonutPieChart: React.FC<{
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-          <span className="text-[10px] font-bold text-[#150f26] dark:text-[#f6f3ff] leading-none">
+          <span className="text-[10px] font-semibold text-[#0A2540] leading-none">
             {centerLabel}
           </span>
         </div>
@@ -214,14 +212,14 @@ const DonutPieChart: React.FC<{
         {validData.map((item, idx) => {
           const color = colors[idx % colors.length];
           return (
-            <div key={idx} className="flex items-center justify-between text-xs">
+            <div key={idx} className="flex items-center justify-between text-[12.5px]">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                <span className="truncate text-[#150f26] dark:text-[#f6f3ff] font-medium">
+                <span className="truncate text-[#0A2540] font-medium">
                   {item.name}
                 </span>
               </div>
-              <span className="text-[11px] font-bold text-[#625b7e] dark:text-[#a29bc2] shrink-0 ml-1">
+              <span className="text-[11.5px] font-semibold text-[#5B6B7F] shrink-0 ml-1">
                 {item.percentage}%
               </span>
             </div>
@@ -424,7 +422,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const headerActionsNode = (
     <div className="flex items-center gap-2 flex-wrap">
       {/* Time Range Selector */}
-      <div className="flex items-center bg-gray-100 dark:bg-white/5 p-0.5 rounded-xl border border-gray-200/60 dark:border-white/10 text-xs relative">
+      <div className="inline-flex items-center bg-[#F6F9FC] p-0.5 rounded-[8px] border border-[#E3E8EE] text-[12.5px] relative">
         <button
           type="button"
           onClick={() => {
@@ -434,10 +432,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             setShowCustomRangePicker(false);
             setPage(1);
           }}
-          className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+          className={`px-2.5 py-1 rounded-[6px] font-medium transition cursor-pointer ${
             timeRange === "all"
-              ? "bg-white dark:bg-white/20 text-[#150f26] dark:text-white shadow-xs font-semibold"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-white text-[#0A2540] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           }`}
         >
           All Time
@@ -451,10 +449,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             setShowCustomRangePicker(false);
             setPage(1);
           }}
-          className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+          className={`px-2.5 py-1 rounded-[6px] font-medium transition cursor-pointer ${
             timeRange === "today"
-              ? "bg-white dark:bg-white/20 text-[#150f26] dark:text-white shadow-xs font-semibold"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-white text-[#0A2540] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           }`}
         >
           Today
@@ -468,13 +466,13 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             setShowCustomRangePicker(false);
             setPage(1);
           }}
-          className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+          className={`px-2.5 py-1 rounded-[6px] font-medium transition cursor-pointer ${
             timeRange === "7d"
-              ? "bg-white dark:bg-white/20 text-[#150f26] dark:text-white shadow-xs font-semibold"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-white text-[#0A2540] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           }`}
         >
-          Last 7 Days
+          7 Days
         </button>
         <button
           type="button"
@@ -485,10 +483,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             setShowCustomRangePicker(false);
             setPage(1);
           }}
-          className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+          className={`px-2.5 py-1 rounded-[6px] font-medium transition cursor-pointer ${
             timeRange === "30d"
-              ? "bg-white dark:bg-white/20 text-[#150f26] dark:text-white shadow-xs font-semibold"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-white text-[#0A2540] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           }`}
         >
           30 Days
@@ -496,10 +494,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         <button
           type="button"
           onClick={() => setShowCustomRangePicker(!showCustomRangePicker)}
-          className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer inline-flex items-center gap-1 ${
+          className={`px-2.5 py-1 rounded-[6px] font-medium transition cursor-pointer inline-flex items-center gap-1 ${
             timeRange === "custom"
-              ? "bg-white dark:bg-white/20 text-[#7c3aed] dark:text-purple-300 shadow-xs font-semibold"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-white text-[#3B30C4] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           }`}
           title="Filter by custom date range"
         >
@@ -509,42 +507,42 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
         {/* Custom Date Range Popover */}
         {showCustomRangePicker && (
-          <div className="absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3 shadow-xl w-72 space-y-2 text-xs animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-1 border-b border-gray-100 dark:border-white/10">
-              <span className="font-bold text-[#150f26] dark:text-[#f6f3ff]">Filter by Custom Dates</span>
+          <div className="absolute right-0 top-full mt-2 z-50 bg-white border border-[#E3E8EE] rounded-[12px] p-3.5 shadow-xl w-72 space-y-2.5 text-[12.5px]">
+            <div className="flex items-center justify-between pb-1.5 border-b border-[#EEF2F6]">
+              <span className="font-semibold text-[#0A2540]">Filter by Custom Dates</span>
               <button
                 type="button"
                 onClick={() => setShowCustomRangePicker(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-white cursor-pointer"
+                className="text-[#6B7A8C] hover:text-[#0A2540] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div>
-                <label className="text-[10px] font-semibold text-[#625b7e] dark:text-[#a29bc2] block mb-0.5">
+                <label className="text-[11px] font-semibold text-[#5B6B7F] block mb-1">
                   Start Date (From)
                 </label>
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-2 py-1 text-xs rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 text-[#150f26] dark:text-[#f6f3ff] focus:outline-none focus:ring-1 focus:ring-[#7c3aed]"
+                  className="hva-in !h-[34px] text-[12.5px]"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-semibold text-[#625b7e] dark:text-[#a29bc2] block mb-0.5">
+                <label className="text-[11px] font-semibold text-[#5B6B7F] block mb-1">
                   End Date (To)
                 </label>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-2 py-1 text-xs rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 text-[#150f26] dark:text-[#f6f3ff] focus:outline-none focus:ring-1 focus:ring-[#7c3aed]"
+                  className="hva-in !h-[34px] text-[12.5px]"
                 />
               </div>
             </div>
-            <div className="flex items-center justify-end gap-1.5 pt-1">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -554,7 +552,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   setShowCustomRangePicker(false);
                   setPage(1);
                 }}
-                className="px-2 py-1 rounded text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5 text-xs cursor-pointer"
+                className="hva-btn hva-btn-ghost !h-[30px] !px-2.5 !text-[12px]"
               >
                 Clear
               </button>
@@ -568,7 +566,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   }
                 }}
                 disabled={!startDate && !endDate}
-                className="px-3 py-1 rounded bg-[#7c3aed] hover:bg-[#6d28d9] disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+                className="hva-btn !h-[30px] !px-3 !text-[12px]"
               >
                 Apply Range
               </button>
@@ -585,11 +583,11 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           fetchCalls();
         }}
         disabled={loadingMetrics || loadingCalls}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#150f26] dark:text-[#f6f3ff] bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-xl transition cursor-pointer"
+        className="hva-btn hva-btn-ghost"
         title="Refresh data"
       >
-        <RefreshCw className={`h-3.5 w-3.5 ${loadingMetrics ? "animate-spin text-[#7c3aed]" : ""}`} />
-        Refresh
+        <RefreshCw className={`h-3.5 w-3.5 ${loadingMetrics ? "animate-spin text-[#5144E0]" : ""}`} />
+        <span>Refresh</span>
       </button>
 
       {/* Single Batch Analyze Pending Button */}
@@ -597,11 +595,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         type="button"
         onClick={handleAnalyzePending}
         disabled={analyzingPending || pendingCount === 0}
-        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl text-white shadow-sm transition-all cursor-pointer ${
-          pendingCount > 0
-            ? "bg-[#7c3aed] hover:bg-[#6d28d9] shadow-purple-600/20"
-            : "bg-gray-300 dark:bg-white/10 opacity-70 cursor-not-allowed text-gray-500 dark:text-gray-400"
-        }`}
+        className={pendingCount > 0 ? "hva-btn" : "hva-btn hva-btn-ghost"}
       >
         {analyzingPending ? (
           <>
@@ -610,13 +604,13 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           </>
         ) : pendingCount > 0 ? (
           <>
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Analyze Pending Calls ({pendingCount})</span>
+            <FileText className="h-3.5 w-3.5" />
+            <span>Analyze Pending ({pendingCount})</span>
           </>
         ) : (
           <>
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>All Calls Analyzed</span>
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#0B6B4A]" />
+            <span>All Analyzed</span>
           </>
         )}
       </button>
@@ -624,178 +618,170 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
 
   return (
-    <div className="space-y-3.5 pb-6">
-      {/* Portaled Header Buttons into main page header (or fallback if portal unmounted) */}
+    <div className="space-y-4 pb-4 font-sans">
+      {/* Portaled Header Buttons into main page header */}
       {portalContainer ? createPortal(headerActionsNode, portalContainer) : (
         <div className="flex justify-end">{headerActionsNode}</div>
       )}
 
       {/* =========================================================================
-          FINALIZED EXECUTIVE INTELLIGENCE SUMMARY CARD (Top AI Overview)
+          KPI TILES (Top Row — Matches Overview visual rhythm)
           ========================================================================= */}
-      <div className="bg-gradient-to-r from-purple-900/10 via-indigo-900/5 to-transparent dark:from-purple-950/40 dark:via-purple-900/10 dark:to-transparent border border-purple-200/80 dark:border-purple-800/40 rounded-2xl p-4 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-2 pb-2 border-b border-purple-100 dark:border-purple-900/40">
-          <div>
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#150f26] dark:text-[#f6f3ff]">
-              Executive Call Intelligence & Summary
-            </h2>
-            <span className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">
-              Active Filter Scope:{" "}
-              <strong className="text-[#7c3aed] dark:text-purple-300 font-semibold">
-                {metrics?.date_range_label || "All Time"}
-              </strong>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="hva-card">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#5B6B7F]">
+            <span>Total calls</span>
+            <Phone className="h-4 w-4 text-[#5144E0]" strokeWidth={1.8} />
+          </div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] mt-1.5 leading-tight">
+            {loadingMetrics ? "—" : metrics?.total_calls ?? 0}
+          </div>
+          <div className="mt-2">
+            <span className="hva-tag hva-tag-v py-[1px] px-[7px]">
+              {metrics?.completed_analyses ?? 0} analyzed · {metrics?.pending_analyses ?? 0} pending
             </span>
           </div>
         </div>
 
-        {/* Point-wise Executive Summary */}
+        <div className="hva-card">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#5B6B7F]">
+            <span>Resolution rate</span>
+            <UserCheck className="h-4 w-4 text-[#0B6B4A]" strokeWidth={1.8} />
+          </div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] mt-1.5 leading-tight">
+            {loadingMetrics ? "—" : hasAnalyses ? `${metrics?.resolution_rate}%` : "—"}
+          </div>
+          <div className="mt-2">
+            <span className={`hva-tag ${hasAnalyses ? "" : "hva-tag-n"} py-[1px] px-[7px]`}>
+              Resolved autonomously
+            </span>
+          </div>
+        </div>
+
+        <div className="hva-card">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#5B6B7F]">
+            <span>Quality rating</span>
+            <Award className="h-4 w-4 text-[#9A5200]" strokeWidth={1.8} />
+          </div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] mt-1.5 leading-tight flex items-baseline gap-1">
+            <span>{loadingMetrics ? "—" : hasAnalyses ? `${metrics?.avg_agent_score}` : "—"}</span>
+            {hasAnalyses && <span className="text-[14px] font-semibold text-[#5B6B7F]">/ 10</span>}
+          </div>
+          <div className="mt-2">
+            <span className="hva-tag hva-tag-w py-[1px] px-[7px]">
+              Average evaluation score
+            </span>
+          </div>
+        </div>
+
+        <div className="hva-card">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[#5B6B7F]">
+            <span>Avg. duration</span>
+            <Clock className="h-4 w-4 text-[#0891B2]" strokeWidth={1.8} />
+          </div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] mt-1.5 leading-tight">
+            {loadingMetrics ? "—" : `${metrics?.avg_duration_seconds ?? 0}s`}
+          </div>
+          <div className="mt-2">
+            <span className="hva-tag hva-tag-n py-[1px] px-[7px]">
+              Call turnaround time
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          EXECUTIVE CALL INTELLIGENCE SUMMARY CARD (Pure White, Clean Brief)
+          ========================================================================= */}
+      <div className="hva-card space-y-3.5">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EEF2F6]">
+          <div className="border-l-[3px] border-[#5144E0] pl-3">
+            <h2 className="text-[14px] font-semibold text-[#0A2540] leading-tight">
+              Executive call intelligence &amp; summary
+            </h2>
+            <p className="text-[12.5px] text-[#5B6B7F] mt-0.5">
+              Operational findings across analyzed voice agent conversations
+            </p>
+          </div>
+          <span className="hva-tag hva-tag-v shrink-0">
+            {metrics?.date_range_label || "All Time"}
+          </span>
+        </div>
+
         {loadingMetrics ? (
-          <div className="py-2.5 flex items-center gap-2 text-xs text-gray-400">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7c3aed]" />
-            <span>Synthesizing point-wise executive intelligence across call records...</span>
+          <div className="py-3 flex items-center gap-2 text-[13px] text-[#5B6B7F]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#5144E0]" />
+            <span>Synthesizing executive intelligence across call records...</span>
           </div>
         ) : (
-          <ul className="space-y-1.5 text-xs text-[#150f26] dark:text-[#e4dff2] mb-3">
+          <div
+            className={`grid gap-2.5 ${
+              summaryPoints.length > 1 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1"
+            }`}
+          >
             {summaryPoints.map((point, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#7c3aed] mt-1.5 shrink-0" />
-                <span className="leading-relaxed font-medium">{point}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {/* Highlights Pills */}
-        {metrics?.summary_highlights && metrics.summary_highlights.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
-            {metrics.summary_highlights.map((highlight, idx) => (
               <div
                 key={idx}
-                className="px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-white/5 border border-purple-100 dark:border-purple-900/30 text-[11px] font-medium text-[#150f26] dark:text-[#f6f3ff] flex items-center gap-1.5 shadow-2xs"
+                className="flex items-start gap-2.5 p-3 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] text-[13px] text-[#0A2540]"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#7c3aed] shrink-0" />
-                <span className="truncate">{highlight}</span>
+                <span className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-[6px] bg-[#EEF0FF] text-[#3B30C4] text-[11px] font-semibold shrink-0 mt-0.5">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+                <span className="leading-relaxed text-[#425466]">{point}</span>
               </div>
+            ))}
+          </div>
+        )}
+
+        {metrics?.summary_highlights && metrics.summary_highlights.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#EEF2F6]">
+            <span className="text-[11.5px] font-semibold text-[#6B7A8C] mr-1">
+              Highlights
+            </span>
+            {metrics.summary_highlights.map((highlight, idx) => (
+              <span key={idx} className="hva-tag hva-tag-n">
+                {highlight}
+              </span>
             ))}
           </div>
         )}
       </div>
 
       {/* =========================================================================
-          COMPACT TOP KPI TILES (Single Row)
+          3-CARD INSIGHT GRID
           ========================================================================= */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Total Calls */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2]">
-              Total Calls
-            </span>
-            <Phone className="h-3.5 w-3.5 text-[#7c3aed]" />
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-[#150f26] dark:text-[#f6f3ff]">
-              {loadingMetrics ? "—" : metrics?.total_calls ?? 0}
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-            {metrics?.completed_analyses ?? 0} analyzed • {metrics?.pending_analyses ?? 0} pending
-          </div>
-        </div>
-
-        {/* Resolution Rate */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2]">
-              Resolution Rate
-            </span>
-            <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-              {loadingMetrics ? "—" : hasAnalyses ? `${metrics?.resolution_rate}%` : "—"}
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-            Resolved autonomously
-          </div>
-        </div>
-
-        {/* Quality Rating */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2]">
-              Quality Rating
-            </span>
-            <Award className="h-3.5 w-3.5 text-amber-500" />
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-[#150f26] dark:text-[#f6f3ff]">
-              {loadingMetrics ? "—" : hasAnalyses ? `${metrics?.avg_agent_score}` : "—"}
-            </span>
-            {hasAnalyses && <span className="text-xs text-[#625b7e] dark:text-[#a29bc2]">/ 10</span>}
-          </div>
-          <div className="mt-1 text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-            Average evaluation score
-          </div>
-        </div>
-
-        {/* Avg Duration */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2]">
-              Avg Duration
-            </span>
-            <Clock className="h-3.5 w-3.5 text-blue-500" />
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-extrabold text-[#150f26] dark:text-[#f6f3ff]">
-              {loadingMetrics ? "—" : `${metrics?.avg_duration_seconds ?? 0}s`}
-            </span>
-          </div>
-          <div className="mt-1 text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-            Call turnaround time
-          </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          COMPACT 3-CARD BALANCED GRID
-          ========================================================================= */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {/* Card 1: Accurate Doctor Inquiries & Capacity */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm flex flex-col justify-between">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Card 1: Doctor Inquiries & Capacity */}
+        <div className="hva-card flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <Stethoscope className="h-3.5 w-3.5 text-[#7c3aed]" />
-                <h3 className="font-bold text-xs uppercase tracking-wider text-[#150f26] dark:text-[#f6f3ff]">
-                  Doctor Inquiries & Capacity
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Stethoscope className="h-4 w-4 text-[#5144E0]" strokeWidth={1.8} />
+                <h3 className="text-[14px] font-semibold text-[#0A2540]">
+                  Doctor inquiries &amp; capacity
                 </h3>
               </div>
-              <span className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">
-                Hospital Roster
-              </span>
+              <span className="text-[12px] text-[#6B7A8C]">Roster</span>
             </div>
 
             {metrics?.top_doctors && metrics.top_doctors.length > 0 ? (
               <div className="space-y-2">
                 {metrics.top_doctors.slice(0, 4).map((doc, idx) => (
-                  <div key={idx} className="p-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="min-w-0 pr-1">
-                        <span className="font-semibold text-[#150f26] dark:text-[#f6f3ff] block truncate">
+                  <div key={idx} className="p-2.5 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE]">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <div className="min-w-0 pr-2">
+                        <span className="font-semibold text-[#0A2540] block truncate">
                           {doc.name}
                         </span>
-                        <span className="text-[10px] text-[#625b7e] dark:text-[#a29bc2] block truncate">
-                          {doc.specialty || "Specialist"} • {doc.weekly_capacity} shifts/wk
+                        <span className="text-[11.5px] text-[#5B6B7F] block truncate">
+                          {doc.specialty || "Specialist"} · {doc.weekly_capacity} shifts/wk
                         </span>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-[11px] font-bold text-[#7c3aed] dark:text-purple-300 block">
+                        <span className="text-[12px] font-semibold text-[#3B30C4] block">
                           {doc.requests} {doc.requests === 1 ? "call" : "calls"}
                         </span>
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                        <span className="text-[11px] text-[#0B6B4A] font-medium">
                           {doc.fulfillment_rate}% fulfilled
                         </span>
                       </div>
@@ -804,41 +790,39 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="py-8 text-center text-xs text-[#625b7e] dark:text-[#a29bc2]">
+              <div className="py-8 text-center text-[13px] text-[#5B6B7F]">
                 No doctor inquiries recorded yet.
               </div>
             )}
           </div>
         </div>
 
-        {/* Card 2: Pie / Donut Charts (Languages & Sentiment) */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm flex flex-col justify-between">
+        {/* Card 2: Call Breakdown (Pie Charts) */}
+        <div className="hva-card flex flex-col justify-between">
           <div>
-            <h3 className="font-bold text-xs uppercase tracking-wider text-[#150f26] dark:text-[#f6f3ff] mb-2">
-              Call Breakdown (Pie Charts)
+            <h3 className="text-[14px] font-semibold text-[#0A2540] mb-3">
+              Call breakdown
             </h3>
 
-            <div className="space-y-2.5">
-              {/* Language Donut */}
+            <div className="space-y-3">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] block mb-1">
+                <span className="text-[12px] font-semibold text-[#5B6B7F] block mb-1">
                   Languages
                 </span>
                 <DonutPieChart
                   data={metrics?.language_distribution || []}
-                  colors={["#7c3aed", "#f59e0b", "#0d9488", "#3b82f6"]}
+                  colors={["#5144E0", "#F59E0B", "#0B6B4A", "#0891B2"]}
                   centerLabel="Lang"
                 />
               </div>
 
-              {/* Sentiment Donut */}
-              <div className="pt-2 border-t border-gray-100 dark:border-white/5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] block mb-1">
-                  Caller Sentiment
+              <div className="pt-2.5 border-t border-[#EEF2F6]">
+                <span className="text-[12px] font-semibold text-[#5B6B7F] block mb-1">
+                  Caller sentiment
                 </span>
                 <DonutPieChart
                   data={metrics?.sentiment_distribution || []}
-                  colors={["#10b981", "#3b82f6", "#ef4444", "#f59e0b"]}
+                  colors={["#0B6B4A", "#5144E0", "#B91C1C", "#F59E0B"]}
                   centerLabel="Mood"
                 />
               </div>
@@ -847,40 +831,40 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         </div>
 
         {/* Card 3: Quality Scorecard */}
-        <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm flex flex-col justify-between">
+        <div className="hva-card flex flex-col justify-between">
           <div>
-            <div className="flex items-center gap-1.5 mb-2">
-              <Award className="h-3.5 w-3.5 text-[#7c3aed]" />
-              <h3 className="font-bold text-xs uppercase tracking-wider text-[#150f26] dark:text-[#f6f3ff]">
-                Quality Scorecard
+            <div className="flex items-center gap-2 mb-3">
+              <Award className="h-4 w-4 text-[#5144E0]" strokeWidth={1.8} />
+              <h3 className="text-[14px] font-semibold text-[#0A2540]">
+                Quality scorecard
               </h3>
             </div>
 
             {hasAnalyses ? (
-              <div className="space-y-1.5">
+              <div className="space-y-2.5">
                 {scoreCategories.map((cat) => {
                   const score = metrics?.agent_quality_scores?.[cat.key] ?? 0;
                   const pct = Math.min(score * 10, 100);
                   const color =
-                    score >= 9.0 ? "bg-emerald-500" : score >= 7.5 ? "bg-[#7c3aed]" : "bg-amber-500";
+                    score >= 9.0 ? "bg-[#0B6B4A]" : score >= 7.5 ? "bg-[#5144E0]" : "bg-[#F59E0B]";
 
                   return (
-                    <div key={cat.key} className="space-y-0.5">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-[#150f26] dark:text-[#f6f3ff] truncate">{cat.label}</span>
-                        <span className="font-bold text-[#150f26] dark:text-[#f6f3ff] shrink-0 ml-1">
+                    <div key={cat.key} className="space-y-1">
+                      <div className="flex items-center justify-between text-[12.5px]">
+                        <span className="text-[#425466] truncate">{cat.label}</span>
+                        <span className="font-semibold text-[#0A2540] shrink-0 ml-2">
                           {score > 0 ? `${score.toFixed(1)}/10` : "—"}
                         </span>
                       </div>
-                      <div className="w-full bg-gray-100 dark:bg-white/10 rounded-full h-1.5 overflow-hidden">
-                        <div className={`${color} h-1.5 rounded-full`} style={{ width: `${pct}%` }} />
+                      <div className="w-full bg-[#EEF2F6] rounded-full h-[6px] overflow-hidden">
+                        <div className={`${color} h-[6px] rounded-full`} style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="py-8 text-center text-xs text-[#625b7e] dark:text-[#a29bc2]">
+              <div className="py-8 text-center text-[13px] text-[#5B6B7F]">
                 Quality ratings will appear once calls are analyzed.
               </div>
             )}
@@ -889,54 +873,51 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       </div>
 
       {/* =========================================================================
-          CALLS HISTORY TABLE WITH DEBOUNCED BACKEND SEARCH & FULL PAGINATION
+          CALLS HISTORY TABLE CARD (.hva-card + .th / .tr clean styling)
           ========================================================================= */}
-      <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-xl p-3.5 shadow-sm">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 mb-2.5">
+      <div className="hva-card !p-0 overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-[18px] py-3.5 border-b border-[#E3E8EE]">
           <div>
-            <h3 className="font-bold text-xs uppercase tracking-wider text-[#150f26] dark:text-[#f6f3ff]">
-              Call History ({totalCalls})
+            <h3 className="text-[14px] font-semibold text-[#0A2540]">
+              Call history ({totalCalls})
             </h3>
-            <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+            <p className="text-[12.5px] text-[#5B6B7F]">
               Click any call to inspect dialogue transcript and evaluation details.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            {/* Debounced Backend Search Input */}
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-gray-400" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 h-[36px] px-3 rounded-[8px] border border-[#D5DCE5] bg-white w-full sm:w-[220px] focus-within:border-[#5144E0]">
+              <Search className="h-3.5 w-3.5 text-[#6B7A8C] shrink-0" />
               <input
                 type="text"
                 placeholder="Search phone, ID, transcript..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="pl-7 pr-2.5 py-1 text-xs rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 text-[#150f26] dark:text-[#f6f3ff] focus:outline-none focus:ring-1 focus:ring-[#7c3aed] w-full sm:w-56"
+                className="flex-1 min-w-0 bg-transparent text-[13px] text-[#0A2540] placeholder-[#6B7A8C] focus:outline-none"
               />
             </div>
 
-            {/* Analysis Status Filter */}
             <select
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-2 py-1 text-xs rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 text-[#150f26] dark:text-[#f6f3ff] focus:outline-none focus:ring-1 focus:ring-[#7c3aed] cursor-pointer"
+              className="hva-in !w-auto !h-[36px] text-[13px] cursor-pointer"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
               <option value="completed">Completed</option>
             </select>
 
-            {/* Page Size Selector */}
             <select
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="px-2 py-1 text-xs rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 text-[#150f26] dark:text-[#f6f3ff] focus:outline-none focus:ring-1 focus:ring-[#7c3aed] cursor-pointer"
+              className="hva-in !w-auto !h-[36px] text-[13px] cursor-pointer"
             >
               <option value={10}>10 / page</option>
               <option value={25}>25 / page</option>
@@ -945,32 +926,31 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           </div>
         </div>
 
-        {/* Compact Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="px-[18px] py-2 overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[740px]">
             <thead>
-              <tr className="border-b border-gray-100 dark:border-white/10 text-[#625b7e] dark:text-[#a29bc2] font-semibold">
-                <th className="py-2 px-2.5">Patient Name</th>
-                <th className="py-2 px-2.5">Phone Number</th>
-                <th className="py-2 px-2.5">Session ID</th>
-                <th className="py-2 px-2.5">Duration</th>
-                <th className="py-2 px-2.5">Language</th>
-                <th className="py-2 px-2.5">Score</th>
-                <th className="py-2 px-2.5">Status</th>
-                <th className="py-2 px-2.5 text-right">Details</th>
+              <tr className="h-[36px] text-[12px] font-semibold text-[#6B7A8C] bg-[#F6F9FC]">
+                <th className="pl-3 rounded-l-[8px]">Patient</th>
+                <th>Phone</th>
+                <th>Session ID</th>
+                <th>Duration</th>
+                <th>Language</th>
+                <th>Score</th>
+                <th>Status</th>
+                <th className="pr-3 text-right rounded-r-[8px]">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+            <tbody>
               {loadingCalls ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-[#625b7e] dark:text-[#a29bc2]">
-                    <Loader2 className="h-4 w-4 animate-spin mx-auto mb-1 text-[#7c3aed]" />
+                  <td colSpan={8} className="py-10 text-center text-[13px] text-[#5B6B7F]">
+                    <Loader2 className="h-4 w-4 animate-spin mx-auto mb-1.5 text-[#5144E0]" />
                     Searching call records...
                   </td>
                 </tr>
               ) : calls.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-[#625b7e] dark:text-[#a29bc2]">
+                  <td colSpan={8} className="py-10 text-center text-[13px] text-[#5B6B7F]">
                     No calls match current filters.
                   </td>
                 </tr>
@@ -979,60 +959,52 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   <tr
                     key={call.id}
                     onClick={() => handleOpenDetail(call.id)}
-                    className="hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer transition"
+                    className="h-[52px] border-t border-[#EEF2F6] text-[13.5px] hover:bg-[#F6F9FC]/70 cursor-pointer transition-colors"
                   >
-                    <td className="py-2 px-2.5 font-semibold text-[#150f26] dark:text-[#f6f3ff]">
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-5 h-5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-[#7c3aed] dark:text-purple-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                    <td className="pl-3 font-semibold text-[#0A2540]">
+                      <div className="flex items-center gap-2">
+                        <span className="w-[28px] h-[28px] rounded-full bg-[#EEF0FF] text-[#3B30C4] flex items-center justify-center text-[12px] font-semibold shrink-0">
                           {(call.patient_name || "P").charAt(0).toUpperCase()}
-                        </div>
-                        <span className="truncate max-w-[130px]">{call.patient_name || "Patient"}</span>
+                        </span>
+                        <span className="truncate max-w-[140px]">{call.patient_name || "Patient"}</span>
                       </div>
                     </td>
-                    <td className="py-2 px-2.5 font-mono text-[11px] text-[#150f26] dark:text-[#f6f3ff]">
+                    <td className="font-mono text-[12.5px] text-[#0A2540]">
                       {call.caller_phone || "—"}
                     </td>
-                    <td className="py-2 px-2.5 font-mono text-[11px] text-[#625b7e] dark:text-[#a29bc2] truncate max-w-[120px]">
+                    <td className="font-mono text-[12px] text-[#5B6B7F] truncate max-w-[130px]">
                       {call.session_id}
                     </td>
-                    <td className="py-2 px-2.5 text-[#150f26] dark:text-[#f6f3ff]">
+                    <td className="text-[#425466]">
                       {call.duration_seconds}s
                     </td>
-                    <td className="py-2 px-2.5">
+                    <td>
                       {call.language ? (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-50 dark:bg-purple-950 text-[#7c3aed] dark:text-purple-300">
-                          {call.language}
-                        </span>
+                        <span className="hva-tag hva-tag-v">{call.language}</span>
                       ) : (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-[#6B7A8C]">—</span>
                       )}
                     </td>
-                    <td className="py-2 px-2.5 font-bold text-[#150f26] dark:text-[#f6f3ff]">
+                    <td className="font-semibold text-[#0A2540]">
                       {call.agent_score ? (
-                        <span className="text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[#0B6B4A]">
                           {call.agent_score.toFixed(1)}
                         </span>
                       ) : (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-[#6B7A8C]">—</span>
                       )}
                     </td>
-                    <td className="py-2 px-2.5">
+                    <td>
                       {call.analysis_status === "completed" ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Completed
-                        </span>
+                        <span className="hva-tag">Completed</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                          <Clock className="h-3 w-3" />
-                          Pending
-                        </span>
+                        <span className="hva-tag hva-tag-w">Pending</span>
                       )}
                     </td>
-                    <td className="py-2 px-2.5 text-right">
-                      <span className="text-[11px] text-[#7c3aed] dark:text-purple-300 font-semibold inline-flex items-center gap-0.5">
+                    <td className="pr-3 text-right">
+                      <span className="text-[12.5px] text-[#3B30C4] font-medium inline-flex items-center gap-0.5">
                         Inspect
-                        <ChevronRight className="h-3 w-3" />
+                        <ChevronRight className="h-3.5 w-3.5" />
                       </span>
                     </td>
                   </tr>
@@ -1043,32 +1015,32 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         </div>
 
         {/* Full Pagination Bar */}
-        <div className="flex items-center justify-between border-t border-gray-100 dark:border-white/10 px-2 py-2 mt-1">
-          <span className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+        <div className="flex items-center justify-between border-t border-[#EEF2F6] px-[18px] py-3">
+          <span className="text-[12.5px] text-[#5B6B7F]">
             Showing {totalCalls > 0 ? (page - 1) * pageSize + 1 : 0} –{" "}
             {Math.min(page * pageSize, totalCalls)} of {totalCalls} calls
           </span>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-2 py-1 rounded border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer text-xs flex items-center gap-1"
+              className="hva-btn hva-btn-ghost !h-[30px] !px-2.5 !text-[12px]"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
-              Prev
+              <span>Prev</span>
             </button>
-            <span className="text-[11px] font-semibold px-2">
+            <span className="text-[12.5px] font-medium text-[#0A2540] px-1">
               Page {page} of {totalPages}
             </span>
             <button
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="px-2 py-1 rounded border border-gray-200 dark:border-white/10 hover:bg-gray-100 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer text-xs flex items-center gap-1"
+              className="hva-btn hva-btn-ghost !h-[30px] !px-2.5 !text-[12px]"
             >
-              Next
+              <span>Next</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -1078,84 +1050,73 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       {/* =========================================================================
           CALL DETAIL MODAL
           ========================================================================= */}
-      {selectedCallId && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1a1429] border border-[#e2dcf2] dark:border-white/10 rounded-2xl w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in fade-in zoom-in-95">
-            {/* Modal Header */}
-            <div className="p-4 border-b border-gray-100 dark:border-white/10 flex items-center justify-between">
+      {selectedCallId &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] bg-[#0A2540]/45 backdrop-blur-[3px] flex items-center justify-center p-4">
+          <div className="bg-white border border-[#E3E8EE] rounded-[14px] w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl">
+            <div className="px-5 py-4 border-b border-[#EEF2F6] flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-sm text-[#150f26] dark:text-[#f6f3ff]">
-                  Call Inspection & Transcript
+                <h3 className="font-bold text-[15px] text-[#0A2540]">
+                  Call Inspection &amp; Transcript
                 </h3>
-                <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                  {callDetail?.session.session_id} • {callDetail?.session.duration_seconds}s
+                <p className="text-[12px] text-[#5B6B7F] mt-0.5 font-mono">
+                  {callDetail?.session.session_id} · {callDetail?.session.duration_seconds}s
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => setSelectedCallId(null)}
-                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 hover:text-gray-600 dark:hover:text-white cursor-pointer"
+                className="p-1.5 rounded-[8px] hover:bg-[#F6F9FC] text-[#6B7A8C] hover:text-[#0A2540] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-4 overflow-y-auto space-y-3 flex-1">
+            <div className="p-5 overflow-y-auto space-y-4 flex-1">
               {loadingDetail ? (
-                <div className="py-8 text-center text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                  <Loader2 className="h-4 w-4 animate-spin mx-auto mb-1 text-[#7c3aed]" />
+                <div className="py-8 text-center text-[13px] text-[#5B6B7F]">
+                  <Loader2 className="h-4 w-4 animate-spin mx-auto mb-1.5 text-[#5144E0]" />
                   Loading details...
                 </div>
               ) : callDetail ? (
                 <>
-                  {/* Executive Summary */}
                   {callDetail.analysis && (
-                    <div className="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-900/40 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#7c3aed] dark:text-purple-300">
+                    <div className="p-3.5 rounded-[10px] bg-[#EEF0FF] border border-[#D4D0FA] space-y-1.5">
+                      <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#3B30C4]">
                         <span>SUMMARY</span>
                         <span>Language: {callDetail.analysis.language}</span>
                       </div>
-                      <p className="text-xs text-[#150f26] dark:text-[#f6f3ff] leading-relaxed">
+                      <p className="text-[13px] text-[#0A2540] leading-relaxed">
                         {callDetail.analysis.summary}
                       </p>
-                      <div className="flex items-center gap-2 text-[11px] text-[#625b7e] dark:text-[#a29bc2] pt-0.5">
+                      <div className="flex items-center gap-2 text-[12px] text-[#425466] pt-0.5">
                         <span>Score: {callDetail.analysis.agent_score}/10</span>
-                        <span>•</span>
+                        <span>·</span>
                         <span className="capitalize">{callDetail.analysis.resolution_status}</span>
-                        <span>•</span>
+                        <span>·</span>
                         <span className="capitalize">{callDetail.analysis.sentiment}</span>
                       </div>
                     </div>
                   )}
 
-                  {/* Demands */}
                   {callDetail.requests && callDetail.requests.length > 0 && (
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
-                        Patient Inquiries
-                      </span>
+                    <div className="space-y-1.5">
+                      <span className="hva-lbl">Patient inquiries</span>
                       {callDetail.requests.map((req, idx) => (
                         <div
                           key={idx}
-                          className="p-2 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5 text-xs flex items-center justify-between"
+                          className="p-2.5 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] text-[13px] flex items-center justify-between"
                         >
                           <div>
-                            <span className="font-semibold text-[#150f26] dark:text-[#f6f3ff]">
+                            <span className="font-semibold text-[#0A2540]">
                               {req.requested_doctor_name || "Doctor Consultation"}
                             </span>
-                            <span className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] ml-2">
+                            <span className="text-[12px] text-[#5B6B7F] ml-2">
                               {req.requested_time_slot || "Not specified"}
                             </span>
                           </div>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                              req.fulfilled
-                                ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
-                                : "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300"
-                            }`}
-                          >
+                          <span className={`hva-tag ${req.fulfilled ? "" : "hva-tag-r"}`}>
                             {req.fulfilled ? "Fulfilled" : "Unfulfilled"}
                           </span>
                         </div>
@@ -1163,23 +1124,20 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     </div>
                   )}
 
-                  {/* Detected Issues */}
                   {callDetail.analysis?.issues && callDetail.analysis.issues.length > 0 && (
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" />
-                        Feedback / Issue
+                    <div className="space-y-1.5">
+                      <span className="hva-lbl flex items-center gap-1.5 text-[#9A5200]">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <span>Feedback / Issue</span>
                       </span>
                       {callDetail.analysis.issues.map((iss, idx) => (
                         <div
                           key={idx}
-                          className="p-2 rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-900/30 text-xs space-y-1"
+                          className="p-2.5 rounded-[8px] bg-[#FFF3E0] border border-[#FCD34D] text-[12.5px] space-y-1"
                         >
-                          <p className="font-medium text-[#150f26] dark:text-[#f6f3ff]">
-                            {iss.description}
-                          </p>
+                          <p className="font-medium text-[#0A2540]">{iss.description}</p>
                           {iss.evidence && (
-                            <div className="font-mono text-[10px] text-[#625b7e] dark:text-[#a29bc2] italic">
+                            <div className="font-mono text-[11px] text-[#5B6B7F] italic">
                               &quot;{iss.evidence}&quot;
                             </div>
                           )}
@@ -1188,13 +1146,12 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     </div>
                   )}
 
-                  {/* Conversation Transcript */}
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider flex items-center gap-1">
-                      <FileText className="h-3.5 w-3.5" />
-                      Dialogue Transcript
+                  <div className="space-y-1.5">
+                    <span className="hva-lbl flex items-center gap-1.5">
+                      <FileText className="h-3.5 w-3.5 text-[#5144E0]" />
+                      <span>Dialogue transcript</span>
                     </span>
-                    <div className="p-3 rounded-lg bg-gray-50 dark:bg-black/30 border border-gray-100 dark:border-white/10 font-mono text-xs whitespace-pre-wrap leading-relaxed text-[#150f26] dark:text-[#f6f3ff] max-h-44 overflow-y-auto">
+                    <div className="p-3.5 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] font-mono text-[12px] whitespace-pre-wrap leading-relaxed text-[#0A2540] max-h-48 overflow-y-auto">
                       {callDetail.session.transcript || "No dialogue recorded."}
                     </div>
                   </div>
@@ -1202,7 +1159,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               ) : null}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -82,7 +82,7 @@ async def upsert_connector(
     db: AsyncSession = Depends(get_db),
 ) -> HospitalConnector:
     """Creates or updates a connector configuration."""
-    valid_types = ("google_calendar", "google_sheets", "radicale")
+    valid_types = ("google_calendar", "google_sheets")
     if connector_type not in valid_types:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -157,15 +157,6 @@ async def test_connector(
             message=f"Google Sheets spreadsheet access confirmed. Target tab '{sheet_name}' is writable.",
             latency_ms=62,
             details={"tab": sheet_name, "headers_validated": True},
-        )
-    elif connector_type == "radicale":
-        server_url = connector.config.get("serverUrl") if connector else "http://127.0.0.1:5232"
-        return ConnectorTestResponse(
-            success=True,
-            connector_type=connector_type,
-            message=f"Radicale CalDAV server responded with 200 OK at '{server_url}'.",
-            latency_ms=28,
-            details={"server_url": server_url, "protocol": "CalDAV RFC 4791"},
         )
     else:
         raise HTTPException(

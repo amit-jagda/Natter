@@ -4,30 +4,30 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 210 50% 98%;
+    --foreground: 210 73% 15%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 210 73% 15%;
 
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 245 71% 57%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 210 33% 96%;
+    --secondary-foreground: 210 73% 15%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 210 33% 96%;
+    --muted-foreground: 212 18% 43%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 234 100% 97%;
+    --accent-foreground: 245 61% 48%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --border: 213 24% 91%;
+    --input: 213 23% 87%;
+    --ring: 245 71% 57%;
 
     --radius: 0.5rem;
   }
@@ -39,8 +39,8 @@
     --card: 222.2 84% 4.9%;
     --card-foreground: 210 40% 98%;
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 245 71% 57%;
+    --primary-foreground: 0 0% 100%;
 
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
@@ -56,7 +56,7 @@
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --ring: 245 71% 57%;
   }
 }
 
@@ -64,47 +64,154 @@
   * {
     @apply border-border;
   }
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
   body {
-    @apply text-foreground min-h-screen app-product-bg;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #0A2540;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    @apply min-h-screen app-product-bg;
   }
 }
 
 /* =========================================================================
-   PRODUCT MESH BACKGROUND (Peach Glow Left, White Center, Lavender Glow Right)
-   Clean gradient canvas without circular wireframe lines
+   CLEAN WORKSPACE CANVAS (#F6F9FC Stripe-clean surface from UI Redesign)
    ========================================================================= */
 .app-product-bg {
-  background-color: #faf9fd;
-  background-image:
-    /* Soft Peach / Blush Glow on Left */
-    radial-gradient(ellipse 60% 80% at 0% 30%, rgba(253, 227, 213, 0.75) 0%, rgba(255, 240, 235, 0.35) 45%, transparent 75%),
-    /* Soft Lavender / Periwinkle Glow on Right */
-    radial-gradient(ellipse 60% 80% at 100% 35%, rgba(228, 223, 251, 0.8) 0%, rgba(238, 235, 254, 0.4) 45%, transparent 75%),
-    /* Radiant White Wash across Center */
-    radial-gradient(ellipse 75% 65% at 50% 15%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.45) 65%, transparent 100%),
-    /* Base linear tonal backdrop */
-    linear-gradient(180deg, #ffffff 0%, #faf9fd 100%);
-  background-position: center, center, center, center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  background-attachment: fixed;
+  background-color: #F6F9FC;
 }
 
 .dark .app-product-bg {
-  background-color: #080611;
-  background-image:
-    /* Deep Warm Rose / Crimson Glow on Left */
-    radial-gradient(ellipse 60% 80% at 0% 30%, rgba(68, 22, 33, 0.5) 0%, rgba(45, 15, 23, 0.22) 45%, transparent 75%),
-    /* Deep Violet / Indigo Glow on Right */
-    radial-gradient(ellipse 60% 80% at 100% 35%, rgba(38, 24, 76, 0.65) 0%, rgba(22, 14, 46, 0.28) 45%, transparent 75%),
-    /* Deep Central Luminance */
-    radial-gradient(ellipse 75% 65% at 50% 15%, rgba(24, 17, 43, 0.45) 0%, transparent 70%),
-    /* Base dark slate/violet background */
-    linear-gradient(180deg, #090714 0%, #06040d 100%);
-  background-position: center, center, center, center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  background-attachment: fixed;
+  background-color: #0B0F19;
+}
+
+/* Redesign utility classes matching Hospital Voice Agent – UI Redesign.html */
+.hva-card {
+  background: #ffffff;
+  border: 1px solid #E3E8EE;
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: 0 1px 2px rgba(10, 37, 64, 0.04);
+}
+
+.hva-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #5144E0;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(81, 68, 224, 0.4);
+  transition: background-color 150ms ease, opacity 150ms ease, transform 100ms ease;
+  cursor: pointer;
+}
+.hva-btn:hover:not(:disabled) {
+  background: #4338CA;
+}
+.hva-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hva-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #ffffff;
+  color: #0A2540;
+  border: 1px solid #E3E8EE;
+  box-shadow: 0 1px 2px rgba(10, 37, 64, 0.05);
+  transition: background-color 150ms ease, border-color 150ms ease;
+  cursor: pointer;
+}
+.hva-btn-ghost:hover:not(:disabled) {
+  background: #F6F9FC;
+  border-color: #D5DCE5;
+}
+.hva-btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hva-in {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  box-sizing: border-box;
+  height: 38px;
+  border: 1px solid #D5DCE5;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  background: #ffffff;
+  color: #0A2540;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.hva-in:focus {
+  outline: none;
+  border-color: #5144E0;
+  box-shadow: 0 0 0 3px rgba(81, 68, 224, 0.12);
+}
+
+.hva-lbl {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0A2540;
+  margin-bottom: 6px;
+}
+
+.hva-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #E3F6EE;
+  color: #0B6B4A;
+}
+.hva-tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.hva-tag-v {
+  background: #EEF0FF;
+  color: #3B30C4;
+}
+.hva-tag-n {
+  background: #EEF2F6;
+  color: #425466;
+}
+.hva-tag-w {
+  background: #FFF3E0;
+  color: #9A5200;
+}
+.hva-tag-r {
+  background: #FEE2E2;
+  color: #B91C1C;
 }
 
 @keyframes soundwave {
@@ -153,11 +260,11 @@
 /* Custom themed select option styling */
 select option {
   background-color: #ffffff;
-  color: #150f26;
+  color: #0A2540;
 }
 
 .dark select option {
-  background-color: #161226;
+  background-color: #161b26;
   color: #ffffff;
 }
 
@@ -165,21 +272,19 @@ select option {
 .calendar-off-striped {
   background-image: repeating-linear-gradient(
     45deg,
-    rgba(230, 224, 245, 0.45),
-    rgba(230, 224, 245, 0.45) 8px,
-    rgba(248, 246, 253, 0.85) 8px,
-    rgba(248, 246, 253, 0.85) 16px
+    rgba(227, 232, 238, 0.55),
+    rgba(227, 232, 238, 0.55) 8px,
+    rgba(246, 249, 252, 0.95) 8px,
+    rgba(246, 249, 252, 0.95) 16px
   );
 }
 
 .dark .calendar-off-striped {
   background-image: repeating-linear-gradient(
     45deg,
-    rgba(40, 32, 65, 0.5),
-    rgba(40, 32, 65, 0.5) 8px,
-    rgba(22, 17, 38, 0.9) 8px,
-    rgba(22, 17, 38, 0.9) 16px
+    rgba(40, 48, 65, 0.5),
+    rgba(40, 48, 65, 0.5) 8px,
+    rgba(17, 24, 39, 0.9) 8px,
+    rgba(17, 24, 39, 0.9) 16px
   );
 }
-
-
