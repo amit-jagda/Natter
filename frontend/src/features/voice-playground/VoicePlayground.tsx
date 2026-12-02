@@ -154,12 +154,14 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
   const isBotSpeakingRef = useRef<boolean>(false);
   const isMutedRef = useRef<boolean>(false);
   const isProcessingTurnRef = useRef<boolean>(false);
+  const isRecognizingRef = useRef<boolean>(false);
   const callStatusRef = useRef<string>("idle");
   const languageRef = useRef<PlaygroundLanguage>("auto");
   const hospitalNameRef = useRef<string>(hospitalName);
   hospitalNameRef.current = hospitalName;
   const activeCallIdRef = useRef<string>("");
   const handleSendTurnRef = useRef<(text: string) => void>(() => {});
+  const startContinuousSpeechRecognitionRef = useRef<() => void>(() => {});
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityHangupTimerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityStageRef = useRef<number>(0);
@@ -284,12 +286,14 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
     }
     if (recognitionRef.current) {
       try {
+        recognitionRef.current.onend = null;
         recognitionRef.current.stop();
       } catch {
         // ignore
       }
       recognitionRef.current = null;
     }
+    isRecognizingRef.current = false;
     if (micStreamRef.current) {
       micStreamRef.current.getTracks().forEach((track) => track.stop());
       micStreamRef.current = null;
@@ -449,12 +453,15 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
       return;
     }
 
-    if (callStatusRef.current === "connected" && !isMutedRef.current && recognitionRef.current) {
-      try {
-        recognitionRef.current.start();
-      } catch {
-        // Already actively listening
-      }
+    if (callStatusRef.current === "connected" && !isMutedRef.current) {
+      setTimeout(() => {
+        if (callStatusRef.current !== "connected" || isMutedRef.current || isBotSpeakingRef.current) {
+          return;
+        }
+        if (!isRecognizingRef.current || !recognitionRef.current) {
+          startContinuousSpeechRecognitionRef.current();
+        }
+      }, 150);
     }
 
     // Start deterministic silence inactivity timers:
@@ -732,16 +739,22 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
     try {
       if (recognitionRef.current) {
         try {
+          recognitionRef.current.onend = null;
           recognitionRef.current.stop();
         } catch {
           // ignore
         }
+        isRecognizingRef.current = false;
       }
 
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = languageRef.current === "gu" ? "gu-IN" : languageRef.current === "hi" ? "hi-IN" : "en-IN";
+
+      recognition.onstart = () => {
+        isRecognizingRef.current = true;
+      };
 
       const scheduleUtteranceFlush = (delayMs = 1000) => {
         if (utteranceFlushTimerRef.current) {
@@ -827,9 +840,13 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
         if (e.error !== "no-speech" && e.error !== "aborted") {
           console.warn("Speech recognition notice:", e.error);
         }
+        if (e.error === "aborted" || e.error === "audio-capture" || e.error === "network") {
+          isRecognizingRef.current = false;
+        }
       };
 
       recognition.onend = () => {
+        isRecognizingRef.current = false;
         // Keep continuous loop active if call is still connected and unmuted.
         // Use a short delay so Chrome's speech engine finishes releasing audio focus.
         if (callStatusRef.current === "connected" && !isMutedRef.current) {
@@ -848,9 +865,14 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
       recognition.start();
       recognitionRef.current = recognition;
     } catch (err) {
+      isRecognizingRef.current = false;
       console.warn("Failed to initialize speech recognition:", err);
     }
   }, [handleSendTurn, handleUserInterruption]);
+
+  useEffect(() => {
+    startContinuousSpeechRecognitionRef.current = startContinuousSpeechRecognition;
+  }, [startContinuousSpeechRecognition]);
 
   // Connect Local Microphone Stream with echo cancellation & noise suppression
   const initAudioStreams = useCallback(async () => {
