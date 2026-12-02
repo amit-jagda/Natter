@@ -3,7 +3,6 @@
 Stores configuration and integration credentials for external systems:
 - Google Calendar (Doctor appointment scheduling & slot blocking)
 - Google Sheets (Receptionist booking records & live spreadsheet ledger)
-- Radicale (Self-hosted CalDAV calendar integration)
 """
 
 import uuid
@@ -38,7 +37,7 @@ class HospitalConnector(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         String(32),
         nullable=False,
         index=True,
-        comment="Type of connector: 'google_calendar', 'google_sheets', 'radicale'",
+        comment="Type of connector: 'google_calendar', 'google_sheets'",
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean,

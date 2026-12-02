@@ -3,12 +3,8 @@ import { createPortal } from "react-dom";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth-context";
 import {
-  LayoutDashboard,
   Stethoscope,
-  Mic,
-  Building2,
   Phone,
-  PhoneCall,
   MapPin,
   Clock,
   Plus,
@@ -18,9 +14,6 @@ import {
   CheckCircle2,
   Loader2,
   AlertCircle,
-  AlertTriangle,
-  Target,
-  FileText,
   X,
   LogOut,
   Search,
@@ -28,14 +21,23 @@ import {
   List,
   User,
   Check,
-  Users,
-  FileSpreadsheet,
   ShieldAlert,
   RefreshCw,
-  Cable,
-  BarChart3,
-  Settings,
+  Menu,
+  ArrowUpRight,
+  Activity,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
 import { apiClient } from "@/lib/api-client";
 import {
   DoctorItem,
@@ -81,9 +83,23 @@ export const HospitalDashboard: React.FC = () => {
       : (rawTab as TabType) || "dashboard";
 
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-  const [isSidebarHovered, setIsSidebarHovered] = useState(false);
-  const isExpanded = isSidebarExpanded || isSidebarHovered;
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
+  const [quickJumpQuery, setQuickJumpQuery] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsQuickJumpOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setIsQuickJumpOpen(false);
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const tabParam = searchParams.get("tab");
@@ -99,6 +115,8 @@ export const HospitalDashboard: React.FC = () => {
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
+    setIsMobileSidebarOpen(false);
+    setIsQuickJumpOpen(false);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("tab", tab);
@@ -367,20 +385,75 @@ export const HospitalDashboard: React.FC = () => {
     }
   };
 
-  // Analytics Filter State
-  const [analyticsRange, setAnalyticsRange] = useState<"today" | 7 | 30>("today");
+  // Live Dashboard Overview State
+  const [overviewStats, setOverviewStats] = useState<{
+    totalCalls: number;
+    appointmentsBooked: number;
+    avgDurationSeconds: number;
+    escalationsCount: number;
+    resolutionRate: number;
+    avgScore: number;
+    completedAnalyses: number;
+  }>({
+    totalCalls: 0,
+    appointmentsBooked: 0,
+    avgDurationSeconds: 0,
+    escalationsCount: 0,
+    resolutionRate: 0,
+    avgScore: 0,
+    completedAnalyses: 0,
+  });
+  const [overviewCalls, setOverviewCalls] = useState<Array<{
+    id: string;
+    session_id: string;
+    caller_phone: string | null;
+    patient_name?: string | null;
+    duration_seconds: number;
+    started_at: string;
+    analysis_status: string;
+    language?: string | null;
+    agent_score?: number | null;
+  }>>([]);
+  const [patientsCount, setPatientsCount] = useState<number>(0);
+  const [overviewChartType, setOverviewChartType] = useState<"area" | "bar">("area");
+  const [twilioOverview, setTwilioOverview] = useState<{
+    configured: boolean;
+    phone_number: string | null;
+    tts_voice: string;
+  } | null>(null);
+  const [connectorOverview, setConnectorOverview] = useState<{
+    google_calendar: boolean;
+    google_sheets: boolean;
+  }>({
+    google_calendar: false,
+    google_sheets: false,
+  });
 
-  // Fetch Tenant, Doctors & Operating Hours on Mount
+  // Fetch Tenant, Doctors, Operating Hours & Overview telemetry on Mount
   useEffect(() => {
     let isMounted = true;
 
     async function loadData() {
       setIsLoading(true);
       try {
-        const [tenantRes, doctorsRes, hoursRes] = await Promise.allSettled([
+        const [
+          tenantRes,
+          doctorsRes,
+          hoursRes,
+          analyticsRes,
+          twilioRes,
+          connectorsRes,
+          callsRes,
+          patientsRes,
+        ] = await Promise.allSettled([
           apiClient.get<TenantData>("/api/v1/tenants/me"),
           apiClient.get<DoctorItem[]>("/api/v1/doctors"),
           apiClient.get<OperatingHoursItem[]>("/api/v1/tenants/me/operating-hours"),
+          apiClient.get<any>("/api/v1/analytics/dashboard?time_range=all"),
+          apiClient.get<any>("/api/v1/tenants/me/twilio-config"),
+          apiClient.get<any[]>("/api/v1/connectors"),
+          apiClient.get<any>("/api/v1/analytics/calls?page=1&size=50&analysis_status=all"),
+          apiClient.get<any>("/api/v1/patients"),
         ]);
 
         if (isMounted) {
@@ -413,6 +486,61 @@ export const HospitalDashboard: React.FC = () => {
               is_closed: i === 6,
             }));
             setOperatingHours(defaults);
+          }
+
+          if (analyticsRes.status === "fulfilled" && analyticsRes.value) {
+            const a = analyticsRes.value;
+            const total = Number(a.total_calls || 0);
+            const fulfilled = Array.isArray(a.top_doctors)
+              ? a.top_doctors.reduce((sum: number, d: any) => sum + Number(d.fulfilled_count || 0), 0)
+              : 0;
+            const escalations = Array.isArray(a.top_issues)
+              ? a.top_issues.reduce(
+                  (sum: number, iss: any) =>
+                    String(iss.severity || "").toLowerCase() === "high" ||
+                    String(iss.category || "").toLowerCase().includes("emerg")
+                      ? sum + Number(iss.count || 0)
+                      : sum,
+                  0
+                )
+              : 0;
+            setOverviewStats({
+              totalCalls: total,
+              appointmentsBooked: fulfilled,
+              avgDurationSeconds: Math.round(Number(a.avg_duration_seconds || 0)),
+              escalationsCount: escalations,
+              resolutionRate: Number(a.resolution_rate || 0),
+              avgScore: Number(a.avg_agent_score || 0),
+              completedAnalyses: Number(a.completed_analyses || 0),
+            });
+          }
+
+          if (callsRes.status === "fulfilled" && Array.isArray(callsRes.value?.items)) {
+            setOverviewCalls(callsRes.value.items);
+          }
+
+          if (patientsRes.status === "fulfilled" && patientsRes.value) {
+            const totalPat = Number(
+              patientsRes.value.total ?? patientsRes.value.patients?.length ?? 0
+            );
+            setPatientsCount(totalPat);
+          }
+
+          if (twilioRes.status === "fulfilled" && twilioRes.value) {
+            setTwilioOverview({
+              configured: Boolean(twilioRes.value.configured),
+              phone_number: twilioRes.value.phone_number || null,
+              tts_voice: twilioRes.value.tts_voice || "Google.en-IN-Neural2-A",
+            });
+          }
+
+          if (connectorsRes.status === "fulfilled" && Array.isArray(connectorsRes.value)) {
+            const map = { google_calendar: false, google_sheets: false };
+            connectorsRes.value.forEach((item: any) => {
+              if (item.connector_type === "google_calendar") map.google_calendar = Boolean(item.is_active);
+              if (item.connector_type === "google_sheets") map.google_sheets = Boolean(item.is_active);
+            });
+            setConnectorOverview(map);
           }
         }
       } catch (err) {
@@ -977,12 +1105,50 @@ export const HospitalDashboard: React.FC = () => {
 
 
 
+  // Build real 14-day call & completed series from backend calls for Recharts
+  // NOTE: Must be declared before any early conditional return to satisfy React Rules of Hooks.
+  const overviewChartSeries = useMemo(() => {
+    const today = new Date();
+    const bucketMap = new Map<string, { label: string; calls: number; analyzed: number }>();
+
+    for (let i = 13; i >= 0; i -= 1) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+      const label =
+        i === 0
+          ? "Today"
+          : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      bucketMap.set(key, { label, calls: 0, analyzed: 0 });
+    }
+
+    overviewCalls.forEach((call) => {
+      if (!call.started_at) return;
+      const d = new Date(call.started_at);
+      if (Number.isNaN(d.getTime())) return;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+      const existing = bucketMap.get(key);
+      if (existing) {
+        existing.calls += 1;
+        if (call.analysis_status === "completed") {
+          existing.analyzed += 1;
+        }
+      }
+    });
+
+    return Array.from(bucketMap.values());
+  }, [overviewCalls]);
+
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center app-product-bg text-[#150f26] dark:text-[#f6f3ff] font-sans antialiased">
+      <div className="flex min-h-screen items-center justify-center bg-[#F6F9FC] text-[#0A2540] font-sans antialiased">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-9 w-9 animate-spin text-[#7c3aed]" />
-          <p className="text-xs font-semibold text-[#625b7e] dark:text-[#a29bc2]">
+          <Loader2 className="h-8 w-8 animate-spin text-[#5144E0]" />
+          <p className="text-[13px] font-medium text-[#5B6B7F]">
             Loading Clinical Workspace...
           </p>
         </div>
@@ -990,1147 +1156,941 @@ export const HospitalDashboard: React.FC = () => {
     );
   }
 
-  const NAV_ITEMS: {
-    id: TabType;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badgeDot?: React.ReactNode;
+  const renderNavIcon = (id: TabType) => {
+    const props = {
+      width: 16,
+      height: 16,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.8,
+      strokeLinecap: "round" as const,
+      strokeLinejoin: "round" as const,
+      className: "shrink-0",
+      "aria-hidden": true,
+    };
+    switch (id) {
+      case "dashboard":
+        return (
+          <svg {...props}>
+            <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
+          </svg>
+        );
+      case "analytics":
+        return (
+          <svg {...props}>
+            <path d="M3 3v18h18M7 15v3M12 9v9M17 5v13" />
+          </svg>
+        );
+      case "doctors":
+        return (
+          <svg {...props}>
+            <path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-2M20 10a2 2 0 1 0 0 4" />
+          </svg>
+        );
+      case "patients":
+        return (
+          <svg {...props}>
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" />
+          </svg>
+        );
+      case "voice":
+        return (
+          <svg {...props}>
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+          </svg>
+        );
+      case "users":
+        return (
+          <svg {...props}>
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
+          </svg>
+        );
+      case "profile":
+        return (
+          <svg {...props}>
+            <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4" />
+          </svg>
+        );
+      case "connectors":
+        return (
+          <svg {...props}>
+            <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />
+          </svg>
+        );
+      case "settings":
+        return (
+          <svg {...props}>
+            <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4" />
+          </svg>
+        );
+    }
+  };
+
+  const NAV_GROUPS: {
+    group: string;
+    items: { id: TabType; label: string }[];
   }[] = [
     {
-      id: "dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboard,
+      group: "Overview",
+      items: [
+        { id: "dashboard", label: "Dashboard" },
+        { id: "analytics", label: "Performance" },
+      ],
     },
     {
-      id: "doctors",
-      label: "Doctors & shifts",
-      icon: Stethoscope,
+      group: "Operations",
+      items: [
+        { id: "doctors", label: "Doctors & shifts" },
+        { id: "patients", label: "Patient details" },
+        { id: "voice", label: "Voice AI studio" },
+      ],
     },
     {
-      id: "patients",
-      label: "Patient details",
-      icon: FileSpreadsheet,
-    },
-    {
-      id: "users",
-      label: "User allocation",
-      icon: Users,
-    },
-    {
-      id: "voice",
-      label: "Voice AI studio",
-      icon: Mic,
-    },
-    {
-      id: "profile",
-      label: "Hospital profile",
-      icon: Building2,
-    },
-    {
-      id: "connectors",
-      label: "Connectors",
-      icon: Cable,
-    },
-    {
-      id: "analytics",
-      label: "Performance",
-      icon: BarChart3,
-    },
-    {
-      id: "settings",
-      label: "Configuration",
-      icon: Settings,
+      group: "Workspace",
+      items: [
+        { id: "users", label: "User allocation" },
+        { id: "profile", label: "Hospital profile" },
+        { id: "connectors", label: "Connectors" },
+        { id: "settings", label: "Configuration" },
+      ],
     },
   ];
 
-  return (
-    <div className="flex h-screen w-full app-product-bg text-[#150f26] dark:text-[#f6f3ff] font-['Figtree',system-ui,sans-serif] antialiased overflow-hidden">
-      {/* =========================================================================
-          SLEEK FLOATING CAPSULE SIDEBAR (EXPANDED BY DEFAULT, COLLAPSIBLE VIA TOGGLE)
-          Adaptive flex layout that smoothly resizes and moves with the page
-          ========================================================================= */}
-      <div
-        onMouseEnter={() => {
-          if (!isSidebarExpanded) setIsSidebarHovered(true);
-        }}
-        onMouseLeave={() => setIsSidebarHovered(false)}
-        className={`shrink-0 z-30 my-3 ml-3.5 h-[calc(100vh-24px)] transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-          isExpanded ? "w-[260px]" : "w-[72px]"
-        }`}
+  const TAB_TITLES: Record<TabType, string> = {
+    dashboard: "Dashboard",
+    analytics: "Performance",
+    doctors: "Doctors & shifts",
+    patients: "Patient details",
+    voice: "Voice AI studio",
+    users: "User allocation",
+    profile: "Hospital profile",
+    connectors: "Connectors",
+    settings: "Configuration",
+  };
+
+  const userInitial = (user?.full_name || tenant?.name || "B").charAt(0).toUpperCase();
+  const hasAnalyticsData = overviewStats.totalCalls > 0;
+  const formattedAvgDuration =
+    overviewStats.avgDurationSeconds > 0
+      ? `${Math.floor(overviewStats.avgDurationSeconds / 60)}m ${overviewStats.avgDurationSeconds % 60}s`
+      : "—";
+
+  const sidebarContent = (
+    <aside className="w-[232px] h-full flex-none px-3 py-4 flex flex-col gap-[2px] border-r border-[#E3E8EE] bg-white select-none">
+      {/* Workspace Header */}
+      <Link
+        to="/"
+        className="flex items-center gap-[10px] px-2 pt-[6px] pb-[14px] hover:opacity-90 transition-opacity"
       >
-        <aside
-          className={`w-full h-full rounded-[36px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] ${
-            isExpanded
-              ? "shadow-[0_16px_40px_-12px_rgba(21,15,38,0.12)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)]"
-              : "shadow-[0_8px_24px_-6px_rgba(21,15,38,0.08)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.5)]"
-          } flex flex-col justify-between py-4 px-2.5 select-none overflow-hidden transition-shadow duration-300`}
-        >
-          {/* Top: Logo & App Branding */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center">
-              <Link
-                to="/"
-                className="flex items-center h-12 w-full p-1 rounded-2xl hover:bg-slate-100/70 dark:hover:bg-white/5 transition-colors group cursor-pointer overflow-hidden"
-              >
-                <div className="w-[52px] h-12 shrink-0 grid place-items-center">
-                  <div className="w-11 h-11 rounded-[16px] bg-gradient-to-br from-[#7c3aed] to-[#9333ea] grid place-items-center text-white shadow-md shadow-purple-600/30 group-hover:scale-105 transition-transform">
-                    <PhoneCall className="h-5 w-5" />
-                  </div>
-                </div>
-                <div
-                  className={`min-w-0 flex-1 pl-1 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-                    isExpanded
-                      ? "opacity-100 translate-x-0"
-                      : "opacity-0 max-w-0 -translate-x-3 pointer-events-none"
-                  }`}
-                >
-                  <b className="block font-['Bricolage_Grotesque',sans-serif] font-bold text-[14.5px] leading-tight text-[#150f26] dark:text-white whitespace-nowrap">
-                    Hospital Voice Agent
-                  </b>
-                  <small className="text-[#625b7e] dark:text-[#a29bc2] text-[11px] block font-medium whitespace-nowrap">
-                    Workspace edition
-                  </small>
-                </div>
-              </Link>
+        <div className="w-8 h-8 rounded-[9px] bg-[#5144E0] flex items-center justify-center shadow-[0_1px_2px_rgba(81,68,224,0.4)] shrink-0">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
+          </svg>
+        </div>
+        <div className="min-w-0">
+          <div className="font-semibold text-[14px] text-[#0A2540] leading-tight truncate">
+            Hospital Voice
+          </div>
+          <div className="text-[12px] text-[#5B6B7F] truncate">
+            {tenant?.name || "xyz"} · Workspace
+          </div>
+        </div>
+      </Link>
+
+      {/* Grouped Navigation */}
+      <nav className="flex flex-col flex-1 overflow-y-auto">
+        {NAV_GROUPS.map((section) => (
+          <React.Fragment key={section.group}>
+            <div className="text-[11px] font-semibold text-[#6B7A8C] px-[10px] pt-[14px] pb-[6px] tracking-[0.02em]">
+              {section.group}
             </div>
-
-            {/* Hairline Divider */}
-            <div
-              className={`h-[1px] bg-[#e6e0f5] dark:bg-[#2b2347] mx-auto transition-all duration-300 ${
-                isExpanded ? "w-[90%] my-2" : "w-7 my-2.5"
-              }`}
-            />
-
-            {/* Navigation Tabs (Top-to-Bottom Vertical) */}
-            <nav className="flex flex-col gap-2">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
+            <div className="flex flex-col gap-[2px]">
+              {section.items.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleTabChange(item.id)}
-                    title={!isExpanded ? item.label : undefined}
-                    className={`group relative flex items-center h-11 w-full rounded-2xl transition-all duration-300 cursor-pointer overflow-hidden ${
+                    className={`flex items-center gap-[10px] px-[10px] h-[34px] rounded-[8px] text-[13.5px] transition-colors cursor-pointer text-left ${
                       isActive
-                        ? "bg-[#7c3aed] text-white shadow-md shadow-purple-600/30 font-semibold"
-                        : "text-[#150f26] dark:text-[#f6f3ff] hover:text-[#7c3aed] dark:hover:text-purple-300 hover:bg-[#f3f0fb] dark:hover:bg-white/10 font-medium"
+                        ? "bg-[#EEF0FF] text-[#3B30C4] font-semibold"
+                        : "text-[#425466] font-medium hover:bg-[#F6F9FC] hover:text-[#0A2540]"
                     }`}
                   >
-                    {/* Icon Area: Always centered at 52px (exact center of 72px pill) */}
-                    <div className="w-[52px] h-11 shrink-0 grid place-items-center relative">
-                      <div className="relative">
-                        <Icon className="h-5 w-5 transition-transform duration-200 group-hover:scale-110" />
-                        {item.badgeDot}
-                      </div>
-                    </div>
-
-                    {/* Label: Smooth slide & fade without line breaking */}
-                    <span
-                      className={`whitespace-nowrap text-[13.5px] pr-3 transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-                        isExpanded
-                          ? "opacity-100 max-w-[170px] translate-x-0"
-                          : "opacity-0 max-w-0 -translate-x-3 pointer-events-none"
-                      }`}
-                    >
-                      {item.label}
-                    </span>
+                    {renderNavIcon(item.id)}
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
-            </nav>
+            </div>
+          </React.Fragment>
+        ))}
+
+        <div className="flex-1" />
+      </nav>
+
+      {/* Bottom User Row */}
+      <div className="flex items-center justify-between gap-[10px] px-2 py-[10px] border-t border-[#E3E8EE]">
+        <div className="flex items-center gap-[10px] min-w-0">
+          <div className="w-[30px] h-[30px] rounded-full bg-[#EEF0FF] text-[#3B30C4] font-semibold text-[12px] flex items-center justify-center shrink-0">
+            {userInitial}
           </div>
-
-          {/* Bottom Controls: Divider, Live Dot, User Profile */}
-          <div className="flex flex-col gap-2">
-            {/* Hairline Divider */}
-            <div
-              className={`h-[1px] bg-[#e6e0f5] dark:bg-[#2b2347] mx-auto transition-all duration-300 ${
-                isExpanded ? "w-[90%] mb-1" : "w-7 mb-1.5"
-              }`}
-            />
-
-            {/* Live Status Indicator (Visible in collapsed mode) */}
-            {!isExpanded && (
-              <div
-                className="w-[52px] h-6 shrink-0 grid place-items-center"
-                title="AI Voice Agent Active"
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
-              </div>
-            )}
-
-            {/* User Profile Card */}
-            <div
-              onClick={() => {
-                if (!isSidebarExpanded) setIsSidebarExpanded(true);
-              }}
-              className="flex items-center h-12 w-full rounded-2xl bg-[#f8f6fc] dark:bg-white/5 border border-[#e6e0f5] dark:border-white/10 hover:border-purple-300 dark:hover:border-purple-500/30 transition-all overflow-hidden cursor-pointer"
-            >
-              <div className="w-[52px] h-12 shrink-0 grid place-items-center">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#7c3aed] to-[#a855f7] text-white font-bold grid place-items-center text-sm shadow-xs">
-                  {(user?.full_name || tenant?.name || "B").charAt(0).toUpperCase()}
-                </div>
-              </div>
-              <div
-                className={`flex items-center justify-between flex-1 min-w-0 pr-2 whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-                  isExpanded
-                    ? "opacity-100 max-w-[170px] translate-x-0"
-                    : "opacity-0 max-w-0 -translate-x-3 pointer-events-none"
-                }`}
-              >
-                <div className="min-w-0 flex-1 pr-1.5 overflow-hidden">
-                  <b className="block text-[13px] text-[#150f26] dark:text-white truncate font-medium">
-                    {user?.full_name || "Admin Staff"}
-                  </b>
-                  <small className="text-[#625b7e] dark:text-[#a29bc2] text-[11px] block truncate">
-                    {user?.email || "admin@hospital.org"}
-                  </small>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleLogout();
-                  }}
-                  title="Sign Out"
-                  className="text-[#625b7e] hover:text-red-500 dark:text-[#a29bc2] dark:hover:text-red-400 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer shrink-0"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-[13px] text-[#0A2540] truncate leading-tight">
+              {user?.full_name || "Admin Staff"}
+            </div>
+            <div className="text-[12px] text-[#5B6B7F] truncate">
+              {isOperator ? "Operator" : "Admin"}
             </div>
           </div>
-        </aside>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          title="Sign Out"
+          className="text-[#6B7A8C] hover:text-[#B91C1C] p-1.5 rounded-[7px] hover:bg-[#FEE2E2]/60 transition-colors cursor-pointer shrink-0"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </div>
+    </aside>
+  );
 
-      {/* =========================================================================
-          MAIN WORKSPACE CANVAS (Scrollable edge-to-edge container)
-          Smoothly adjusts width & padding with sidebar expansion
-          ========================================================================= */}
-      <main className="flex-1 min-w-0 h-screen overflow-y-auto px-6 sm:px-10 py-6 pb-20 transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)]">
-        <div className="max-w-[1180px] mx-auto space-y-6">
-          {/* Top Breadcrumb & Status Bar */}
-          {activeTab === "dashboard" ? (
-            <header className="bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] rounded-2xl sm:rounded-3xl p-5 sm:px-6 sm:py-5 shadow-[0_4px_20px_-4px_rgba(21,15,38,0.06)] flex items-center justify-between flex-wrap gap-4">
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <h1 className="font-['Bricolage_Grotesque',sans-serif] text-2xl sm:text-[28px] font-bold text-[#150f26] dark:text-white leading-tight">
-                    Good evening, {user?.full_name?.split(" ")[0] || "Bhagya"}
-                  </h1>
-                  {isOperator && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/50">
-                      <ShieldAlert className="h-3 w-3" />
-                      <span>Operator (Read-Only)</span>
-                    </span>
-                  )}
-                </div>
-                <p className="text-[13.5px] text-[#625b7e] dark:text-[#a29bc2] mt-0.5">
-                  Friday, 20 November 2026 &bull; Here&apos;s how your voice agent is performing today
+  return (
+    <div className="flex h-screen w-full bg-[#F6F9FC] text-[#0A2540] font-sans antialiased overflow-hidden">
+      {/* Desktop Sidebar (Fixed 232px Stripe-clean Rail) */}
+      <div className="hidden lg:flex h-full shrink-0">{sidebarContent}</div>
+
+      {/* Mobile Drawer Sidebar */}
+      {isMobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex bg-[#0A2540]/40 backdrop-blur-[2px]"
+          onClick={() => setIsMobileSidebarOpen(false)}
+        >
+          <div
+            className="h-full bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+        {/* Top Bar (56px) */}
+        <header className="h-[56px] flex-none flex items-center justify-between px-4 sm:px-7 bg-white border-b border-[#E3E8EE]">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="lg:hidden p-1.5 rounded-[8px] border border-[#E3E8EE] text-[#425466] hover:bg-[#F6F9FC]"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            {isOperator && (
+              <span className="hva-tag hva-tag-w hidden sm:inline-flex">
+                Operator · Read-Only
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-[14px]">
+            <button
+              type="button"
+              onClick={() => {
+                setQuickJumpQuery("");
+                setIsQuickJumpOpen(true);
+              }}
+              className="hidden sm:flex items-center gap-2 w-[260px] md:w-[300px] h-[36px] border border-[#E3E8EE] rounded-[8px] px-2.5 text-[13px] text-[#6B7A8C] bg-[#F6F9FC] hover:border-[#D5DCE5] transition-colors cursor-pointer"
+            >
+              <Search className="h-[14px] w-[14px] text-[#6B7A8C] shrink-0" />
+              <span className="truncate">Search or jump to…</span>
+              <span className="ml-auto text-[11px] border border-[#E3E8EE] rounded-[5px] px-[5px] py-[1px] bg-white text-[#6B7A8C]">
+                ⌘K
+              </span>
+            </button>
+
+            <div className="w-[30px] h-[30px] rounded-full bg-[#EEF0FF] text-[#3B30C4] font-semibold text-[12px] flex items-center justify-center shrink-0">
+              {userInitial}
+            </div>
+          </div>
+        </header>
+
+        {/* Scrollable Page Body */}
+        <main className="flex-1 overflow-y-auto px-4 sm:px-7 py-6 flex flex-col gap-4 min-h-0">
+          {/* Page Header (.hd) */}
+          <div className="flex flex-wrap justify-between items-end gap-3">
+            <div>
+              <h1 className="text-[24px] font-bold tracking-[-0.02em] text-[#0A2540] m-0 leading-tight">
+                {activeTab === "dashboard" && "Overview"}
+                {activeTab === "doctors" && "Doctors & shifts"}
+                {activeTab === "patients" && "Patient details"}
+                {activeTab === "users" && "User allocation"}
+                {activeTab === "voice" && "Voice AI studio"}
+                {activeTab === "profile" && "Hospital profile"}
+                {activeTab === "connectors" && "Connectors"}
+                {activeTab === "analytics" && "Performance"}
+                {activeTab === "settings" && "Configuration"}
+              </h1>
+              {activeTab !== "connectors" && (
+                <p className="text-[14px] text-[#425466] mt-1 mb-0">
+                  {activeTab === "dashboard" && "How your voice agent is performing"}
+                  {activeTab === "doctors" && "Manage doctors, fees and weekly availability"}
+                  {activeTab === "patients" && "Directory, Excel bulk import/export, and call dispatch"}
+                  {activeTab === "users" && "Invite team members and manage staff operator permissions"}
+                  {activeTab === "voice" && "Local simulator & Twilio cloud calling setup"}
+                  {activeTab === "profile" && "Contact lines, location and clinic operating hours"}
+                  {activeTab === "analytics" && "Call intelligence, quality scores, and operational insights"}
+                  {activeTab === "settings" && "Prompt sections, registration mode and calling number"}
                 </p>
-              </div>
+              )}
+            </div>
 
-              <div className="flex items-center gap-3">
-                {/* Time Range Pill Toggle */}
-                <div className="inline-flex p-1 rounded-xl bg-[#f3f0fb] dark:bg-[#1a1530] border border-[#e6e0f5] dark:border-[#2b2347]">
-                  <button
-                    type="button"
-                    onClick={() => setAnalyticsRange("today")}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      analyticsRange === "today"
-                        ? "bg-[#6d28d9] text-white shadow-xs"
-                        : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white"
-                    }`}
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAnalyticsRange(7)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      analyticsRange === 7
-                        ? "bg-[#6d28d9] text-white shadow-xs"
-                        : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white"
-                    }`}
-                  >
-                    7 days
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAnalyticsRange(30)}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      analyticsRange === 30
-                        ? "bg-[#6d28d9] text-white shadow-xs"
-                        : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white"
-                    }`}
-                  >
-                    30 days
-                  </button>
-                </div>
-
-                {/* Test Voice Agent CTA */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {activeTab === "dashboard" && (
                 <button
                   type="button"
-                  onClick={() => handleTabChange("voice")}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#5b21b6] text-white font-semibold text-xs shadow-md shadow-purple-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+                  onClick={() => {
+                    setActiveTab("voice");
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev);
+                      next.set("tab", "voice");
+                      next.set("mode", "twilio");
+                      return next;
+                    });
+                  }}
+                  className="hva-btn"
                 >
-                  <Phone className="h-3.5 w-3.5" />
-                  <span>Test voice agent</span>
+                  <Phone className="h-[14px] w-[14px]" strokeWidth={1.8} />
+                  <span>Place test call</span>
                 </button>
-              </div>
-            </header>
-          ) : (
-            <header className="bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] rounded-2xl sm:rounded-3xl p-5 sm:px-6 sm:py-5 shadow-[0_4px_20px_-4px_rgba(21,15,38,0.06)] flex items-center justify-between flex-wrap gap-4">
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <h1 className="font-['Bricolage_Grotesque',sans-serif] text-2xl sm:text-[28px] font-bold text-[#150f26] dark:text-white leading-tight">
-                    {activeTab === "doctors" && "Doctors and shifts"}
-                    {activeTab === "patients" && "Patient details & records"}
-                    {activeTab === "users" && "User allocation & staff access"}
-                    {activeTab === "voice" && "Voice AI studio"}
-                    {activeTab === "profile" && "Hospital profile"}
-                    {activeTab === "connectors" && "Connectors & Integrations"}
-                    {activeTab === "analytics" && "Performance"}
-                    {activeTab === "settings" && "Configuration"}
-                  </h1>
-                  {isOperator && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/50">
-                      <ShieldAlert className="h-3 w-3" />
-                      <span>Operator (Read-Only)</span>
-                    </span>
-                  )}
-                </div>
-                <p className="text-[13.5px] text-[#625b7e] dark:text-[#a29bc2] mt-0.5">
-                  {activeTab === "doctors" && "Manage doctors, fees and weekly availability"}
-                  {activeTab === "patients" && "Directory, Excel bulk import/export, and record tracking"}
-                  {activeTab === "users" && "Invite team members and manage staff operator permissions"}
-                  {activeTab === "voice" && "Choose Local Test or Connect with Twilio for live hospital calling"}
-                  {activeTab === "profile" && "Contact lines, location and clinic operating hours"}
-                  {activeTab === "connectors" && "Live sync doctor appointments with Google Calendar, Google Sheets, and Radicale CalDAV"}
-                  {activeTab === "analytics" && "Call intelligence, agent quality scores, customer demand trends, and operational insights"}
-                  {activeTab === "settings" && "Manage AI prompt sections, silent registration mode, and priority calling number"}
-                </p>
-              </div>
+              )}
 
-              {/* Main Header Right Side Actions: Doctor Tab */}
               {activeTab === "doctors" && (
-                <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <>
                   <button
                     type="button"
                     onClick={() => fetchDoctors(doctorSearchQuery, selectedSpecialty)}
                     disabled={isSearchingDoctors}
-                    className="p-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-[#150f26] dark:text-white text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer"
+                    className="hva-btn-ghost px-2.5"
                     title="Refresh Doctors List"
                   >
-                    <RefreshCw className={`h-4 w-4 text-[#7c3aed] ${isSearchingDoctors ? "animate-spin" : ""}`} />
+                    <RefreshCw
+                      className={`h-4 w-4 text-[#425466] ${isSearchingDoctors ? "animate-spin" : ""}`}
+                    />
                   </button>
-
                   <button
                     type="button"
-                    onClick={() => handleDoctorViewModeChange(doctorViewMode === "table" ? "calendar" : "table")}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-xs font-semibold text-[#7c3aed] transition-all cursor-pointer"
-                    title={doctorViewMode === "table" ? "Switch to Duty Calendar & Dashboard" : "Switch to Table View"}
+                    onClick={() =>
+                      handleDoctorViewModeChange(doctorViewMode === "table" ? "calendar" : "table")
+                    }
+                    className="hva-btn-ghost"
                   >
                     {doctorViewMode === "table" ? (
                       <>
-                        <Calendar className="h-4 w-4 text-[#7c3aed]" />
-                        <span>View Duty Calendar</span>
+                        <Calendar className="h-4 w-4 text-[#425466]" />
+                        <span>View duty calendar</span>
                       </>
                     ) : (
                       <>
-                        <List className="h-4 w-4 text-[#7c3aed]" />
-                        <span>View Doctor Table</span>
+                        <List className="h-4 w-4 text-[#425466]" />
+                        <span>View doctor table</span>
                       </>
                     )}
                   </button>
-
                   {!isOperator && (
                     <button
                       type="button"
                       onClick={handleOpenAddDoctorModal}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 transition-all cursor-pointer"
+                      className="hva-btn"
                     >
                       <Plus className="h-4 w-4" />
-                      <span>Add Doctor</span>
+                      <span>Add doctor</span>
                     </button>
                   )}
-                </div>
+                </>
               )}
 
-              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                {/* Portal Target for Patient, User, Voice, and Analytics Tab Main Header Actions */}
-                {(activeTab === "patients" || activeTab === "users" || activeTab === "voice" || activeTab === "analytics") && (
-                  <div
-                    ref={setHeaderActionsPortalNode}
-                    id="header-actions-portal"
-                    className="flex items-center gap-2 sm:gap-3 flex-wrap"
-                  />
-                )}
-              </div>
-
-              {/* Main Header Right Side Actions: Profile Tab */}
-              {activeTab === "profile" && (
-                <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                  {isOperator ? (
-                    <span className="text-xs text-amber-700 dark:text-amber-400 font-medium bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/30">
-                      Operator (Read-Only)
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isSavingProfile}
-                      onClick={handleSaveProfileAndHours}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white font-bold text-xs shadow-md shadow-purple-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      {isSavingProfile ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
-                      <span>Save Profile &amp; Calendar</span>
-                    </button>
-                  )}
-                </div>
+              {(activeTab === "patients" ||
+                activeTab === "users" ||
+                activeTab === "voice" ||
+                activeTab === "analytics" ||
+                activeTab === "settings") && (
+                <div
+                  ref={setHeaderActionsPortalNode}
+                  id="header-actions-portal"
+                  className="flex items-center gap-2 flex-wrap"
+                />
               )}
-            </header>
-          )}
+
+              {activeTab === "profile" &&
+                (isOperator ? (
+                  <span className="hva-tag hva-tag-w">Operator (Read-Only)</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isSavingProfile}
+                    onClick={handleSaveProfileAndHours}
+                    className="hva-btn"
+                  >
+                    {isSavingProfile ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
+                    )}
+                    <span>Save profile &amp; hours</span>
+                  </button>
+                ))}
+            </div>
+          </div>
 
           {/* =========================================================================
-              VIEW 1: DASHBOARD (Matching Reference UI)
+              VIEW 1: DASHBOARD (Interactive Product Command Center with Recharts)
               ========================================================================= */}
           {activeTab === "dashboard" && (
-            <div className="space-y-6">
-              {/* Row 1: 5 Metric KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-                {/* 1. Calls today */}
-                <div className="p-4 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xs flex flex-col justify-between">
+            <div className="flex flex-col gap-4">
+              {/* Row 1: 4 Metric KPI Cards with Interactive Recharts Sparklines */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* KPI 1: Total Voice Calls */}
+                <div className="hva-card flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between">
-                    <small className="text-[#625b7e] dark:text-[#a29bc2] font-medium text-xs">
-                      Calls today
-                    </small>
-                    <div className="w-6 h-6 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-[#7c3aed] flex items-center justify-center">
-                      <Phone className="h-3 w-3" />
+                    <span className="text-[13px] font-medium text-[#5B6B7F]">Voice calls</span>
+                    <div className="w-7 h-7 rounded-[7px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center">
+                      <Phone className="h-3.5 w-3.5" strokeWidth={1.9} />
                     </div>
                   </div>
-                  <div className="mt-2 mb-1">
-                    <span className="font-['Bricolage_Grotesque',sans-serif] text-[26px] font-bold text-[#150f26] dark:text-white leading-tight">
-                      148
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] leading-tight">
+                      {overviewStats.totalCalls}
+                    </span>
+                    <span className={`hva-tag ${hasAnalyticsData ? "hva-tag-v" : "hva-tag-n"} py-[1px] px-[7px]`}>
+                      {hasAnalyticsData ? `${overviewStats.completedAnalyses} analyzed` : "ready"}
                     </span>
                   </div>
-                  <div className="text-[11.5px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <span>+ 12%</span>
-                    <span className="text-[#625b7e] dark:text-[#a29bc2] font-normal">vs yesterday</span>
+                  <div className="h-[38px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={overviewChartSeries} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                        <defs>
+                          <linearGradient id="kpiCallsFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#5144E0" stopOpacity={0.22} />
+                            <stop offset="95%" stopColor="#5144E0" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <Area
+                          type="monotone"
+                          dataKey="calls"
+                          stroke="#5144E0"
+                          strokeWidth={1.8}
+                          fill="url(#kpiCallsFill)"
+                          isAnimationActive={false}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
                   </div>
                 </div>
 
-                {/* 2. Appointments booked */}
-                <div className="p-4 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xs flex flex-col justify-between">
+                {/* KPI 2: Resolution Rate & Booked */}
+                <div className="hva-card flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between">
-                    <small className="text-[#625b7e] dark:text-[#a29bc2] font-medium text-xs">
-                      Appointments booked
-                    </small>
-                    <div className="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center">
-                      <Calendar className="h-3 w-3" />
+                    <span className="text-[13px] font-medium text-[#5B6B7F]">Resolution rate</span>
+                    <div className="w-7 h-7 rounded-[7px] bg-[#E3F6EE] text-[#0B6B4A] grid place-items-center">
+                      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.9} />
                     </div>
                   </div>
-                  <div className="mt-2 mb-1">
-                    <span className="font-['Bricolage_Grotesque',sans-serif] text-[26px] font-bold text-[#150f26] dark:text-white leading-tight">
-                      63
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] leading-tight">
+                      {overviewStats.completedAnalyses > 0 ? `${overviewStats.resolutionRate}%` : `${overviewStats.appointmentsBooked}`}
+                    </span>
+                    <span className={`hva-tag ${overviewStats.completedAnalyses > 0 ? "" : "hva-tag-n"} py-[1px] px-[7px]`}>
+                      {overviewStats.completedAnalyses > 0
+                        ? `${overviewStats.appointmentsBooked} booked`
+                        : "bookings"}
                     </span>
                   </div>
-                  <div className="text-[11.5px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <span>+ 8%</span>
-                    <span className="text-[#625b7e] dark:text-[#a29bc2] font-normal">vs yesterday</span>
+                  <div className="h-[38px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={overviewChartSeries} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                        <defs>
+                          <linearGradient id="kpiBookedFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#0B6B4A" stopOpacity={0.22} />
+                            <stop offset="95%" stopColor="#0B6B4A" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <Area
+                          type="monotone"
+                          dataKey="analyzed"
+                          stroke="#0B6B4A"
+                          strokeWidth={1.8}
+                          fill="url(#kpiBookedFill)"
+                          isAnimationActive={false}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
                   </div>
                 </div>
 
-                {/* 3. Booking conversion */}
-                <div className="p-4 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xs flex flex-col justify-between">
+                {/* KPI 3: Active Roster & Directory */}
+                <div className="hva-card flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between">
-                    <small className="text-[#625b7e] dark:text-[#a29bc2] font-medium text-xs">
-                      Booking conversion
-                    </small>
-                    <div className="w-6 h-6 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center">
-                      <Target className="h-3 w-3" />
+                    <span className="text-[13px] font-medium text-[#5B6B7F]">Active doctors</span>
+                    <div className="w-7 h-7 rounded-[7px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center">
+                      <Stethoscope className="h-3.5 w-3.5" strokeWidth={1.9} />
                     </div>
                   </div>
-                  <div className="mt-2 mb-1">
-                    <span className="font-['Bricolage_Grotesque',sans-serif] text-[26px] font-bold text-[#150f26] dark:text-white leading-tight">
-                      42.6%
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] leading-tight">
+                      {doctors.length}
+                    </span>
+                    <span className="hva-tag hva-tag-v py-[1px] px-[7px]">
+                      {patientsCount} patients
                     </span>
                   </div>
-                  <div className="text-[11.5px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <span>+ 3.1pt</span>
-                    <span className="text-[#625b7e] dark:text-[#a29bc2] font-normal">vs yesterday</span>
+                  <div className="pt-2 border-t border-[#EEF2F6] flex items-center justify-between text-[12px] text-[#5B6B7F]">
+                    <span>{openDaysCount} open days / mo</span>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange("doctors")}
+                      className="text-[#3B30C4] font-medium hover:underline cursor-pointer"
+                    >
+                      Roster →
+                    </button>
                   </div>
                 </div>
 
-                {/* 4. Avg call duration */}
-                <div className="p-4 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xs flex flex-col justify-between">
+                {/* KPI 4: Avg Duration & Quality Score */}
+                <div className="hva-card flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between">
-                    <small className="text-[#625b7e] dark:text-[#a29bc2] font-medium text-xs">
-                      Avg call duration
-                    </small>
-                    <div className="w-6 h-6 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center">
-                      <Clock className="h-3 w-3" />
+                    <span className="text-[13px] font-medium text-[#5B6B7F]">Avg. call duration</span>
+                    <div className="w-7 h-7 rounded-[7px] bg-[#E0F2FE] text-[#0369A1] grid place-items-center">
+                      <Activity className="h-3.5 w-3.5" strokeWidth={1.9} />
                     </div>
                   </div>
-                  <div className="mt-2 mb-1">
-                    <span className="font-['Bricolage_Grotesque',sans-serif] text-[26px] font-bold text-[#150f26] dark:text-white leading-tight">
-                      2m 18s
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[28px] font-bold tracking-[-0.03em] text-[#0A2540] leading-tight">
+                      {formattedAvgDuration}
+                    </span>
+                    <span
+                      className={`hva-tag ${
+                        overviewStats.escalationsCount > 0 ? "hva-tag-w" : "hva-tag-n"
+                      } py-[1px] px-[7px]`}
+                    >
+                      {overviewStats.escalationsCount} escalations
                     </span>
                   </div>
-                  <div className="text-[11.5px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <span>✓ 6s</span>
-                    <span className="text-[#625b7e] dark:text-[#a29bc2] font-normal">faster than yesterday</span>
-                  </div>
-                </div>
-
-                {/* 5. Escalations */}
-                <div className="p-4 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <small className="text-[#625b7e] dark:text-[#a29bc2] font-medium text-xs">
-                      Escalations
-                    </small>
-                    <div className="w-6 h-6 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-500 flex items-center justify-center">
-                      <AlertTriangle className="h-3 w-3" />
-                    </div>
-                  </div>
-                  <div className="mt-2 mb-1">
-                    <span className="font-['Bricolage_Grotesque',sans-serif] text-[26px] font-bold text-[#150f26] dark:text-white leading-tight">
-                      4
+                  <div className="pt-2 border-t border-[#EEF2F6] flex items-center justify-between text-[12px] text-[#5B6B7F]">
+                    <span>
+                      Quality score:{" "}
+                      <b className="text-[#0A2540] font-semibold">
+                        {overviewStats.avgScore > 0 ? `${overviewStats.avgScore.toFixed(1)}/10` : "—"}
+                      </b>
                     </span>
-                  </div>
-                  <div className="text-[11.5px] font-semibold text-red-500 dark:text-red-400 flex items-center gap-1">
-                    <span>↑ 2</span>
-                    <span className="text-[#625b7e] dark:text-[#a29bc2] font-normal">need follow-up</span>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange("analytics")}
+                      className="text-[#3B30C4] font-medium hover:underline cursor-pointer"
+                    >
+                      Metrics →
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* Doctor Availability (40%) + Call Outcomes (30%) + Languages (30%) */}
-              <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr_1fr] gap-4">
-                {/* 1. Doctor availability */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white">
-                          Doctor availability
-                        </h3>
-                        <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                          Slots filled today
-                        </p>
+              {/* Row 2: Main Interactive Recharts Chart (8 Cols) + Right Status Stack (4 Cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* Main Interactive 14-Day Call & Analysis Chart */}
+                <div className="lg:col-span-8 hva-card flex flex-col justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-[#0A2540]">
+                        Call volume &amp; resolution activity
+                      </h3>
+                      <p className="text-[12.5px] text-[#5B6B7F] mt-0.5">
+                        {hasAnalyticsData
+                          ? `${overviewStats.totalCalls} total voice sessions · Daily inbound/outbound telemetry (last 14 days)`
+                          : "Live daily telemetry over the last 14 days — place a test call to stream traffic"}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex p-0.5 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] text-[12px]">
+                        <button
+                          type="button"
+                          onClick={() => setOverviewChartType("area")}
+                          className={`px-2.5 py-1 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                            overviewChartType === "area"
+                              ? "bg-white text-[#0A2540] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+                              : "text-[#5B6B7F] hover:text-[#0A2540]"
+                          }`}
+                        >
+                          Area
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOverviewChartType("bar")}
+                          className={`px-2.5 py-1 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                            overviewChartType === "bar"
+                              ? "bg-white text-[#0A2540] shadow-[0_1px_2px_rgba(10,37,64,0.06)] font-semibold"
+                              : "text-[#5B6B7F] hover:text-[#0A2540]"
+                          }`}
+                        >
+                          Bar
+                        </button>
                       </div>
+
                       <button
                         type="button"
-                        onClick={() => handleTabChange("doctors")}
-                        className="text-xs font-semibold text-[#7c3aed] hover:underline cursor-pointer"
+                        onClick={() => handleTabChange("analytics")}
+                        className="hva-btn hva-btn-ghost !h-[30px] !px-2.5 !text-[12px]"
                       >
-                        Manage shifts &gt;
+                        <span>Full report</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                  </div>
 
-                    <div className="space-y-4">
-                      {/* Doctor 1 */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold text-[10px] flex items-center justify-center">
-                              AS
-                            </span>
-                            <div>
-                              <b className="text-[#150f26] dark:text-white font-semibold">Dr. Anita Sharma</b>
-                              <span className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] block -mt-0.5">General Physician</span>
-                            </div>
-                          </div>
-                          <b className="text-[#150f26] dark:text-white font-semibold">18 / 24</b>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#7c3aed]" style={{ width: "75%" }} />
-                        </div>
-                        <div className="flex justify-between text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                          <span>75% booked</span>
-                          <span>Next free: 5:10 PM</span>
-                        </div>
-                      </div>
+                  {/* Real Interactive Recharts Canvas */}
+                  <div className="h-[235px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      {overviewChartType === "area" ? (
+                        <AreaChart
+                          data={overviewChartSeries}
+                          margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient id="overviewCallsArea" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#5144E0" stopOpacity={0.22} />
+                              <stop offset="95%" stopColor="#5144E0" stopOpacity={0.01} />
+                            </linearGradient>
+                            <linearGradient id="overviewAnalyzedArea" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#0B6B4A" stopOpacity={0.18} />
+                              <stop offset="95%" stopColor="#0B6B4A" stopOpacity={0.01} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EEF2F6" />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fontSize: 11, fill: "#6B7A8C" }}
+                            axisLine={{ stroke: "#E3E8EE" }}
+                            tickLine={false}
+                            interval={2}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11, fill: "#6B7A8C" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: "#ffffff",
+                              border: "1px solid #E3E8EE",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                              color: "#0A2540",
+                              boxShadow: "0 4px 14px rgba(10,37,64,0.08)",
+                            }}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="calls"
+                            name="Total calls"
+                            stroke="#5144E0"
+                            strokeWidth={2}
+                            fillOpacity={1}
+                            fill="url(#overviewCallsArea)"
+                            activeDot={{ r: 4, fill: "#5144E0", stroke: "#ffffff", strokeWidth: 2 }}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="analyzed"
+                            name="Analyzed"
+                            stroke="#0B6B4A"
+                            strokeWidth={2}
+                            fillOpacity={1}
+                            fill="url(#overviewAnalyzedArea)"
+                            activeDot={{ r: 4, fill: "#0B6B4A", stroke: "#ffffff", strokeWidth: 2 }}
+                          />
+                        </AreaChart>
+                      ) : (
+                        <BarChart
+                          data={overviewChartSeries}
+                          margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EEF2F6" />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fontSize: 11, fill: "#6B7A8C" }}
+                            axisLine={{ stroke: "#E3E8EE" }}
+                            tickLine={false}
+                            interval={2}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11, fill: "#6B7A8C" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            cursor={{ fill: "#F6F9FC" }}
+                            contentStyle={{
+                              backgroundColor: "#ffffff",
+                              border: "1px solid #E3E8EE",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                              color: "#0A2540",
+                              boxShadow: "0 4px 14px rgba(10,37,64,0.08)",
+                            }}
+                          />
+                          <Bar
+                            dataKey="calls"
+                            name="Total calls"
+                            fill="#5144E0"
+                            radius={[4, 4, 0, 0]}
+                            maxBarSize={24}
+                          />
+                          <Bar
+                            dataKey="analyzed"
+                            name="Analyzed"
+                            fill="#0B6B4A"
+                            radius={[4, 4, 0, 0]}
+                            maxBarSize={24}
+                          />
+                        </BarChart>
+                      )}
+                    </ResponsiveContainer>
+                  </div>
 
-                      {/* Doctor 2 */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold text-[10px] flex items-center justify-center">
-                              RM
-                            </span>
-                            <div>
-                              <b className="text-[#150f26] dark:text-white font-semibold">Dr. Rohan Mehta</b>
-                              <span className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] block -mt-0.5">Dentistry</span>
-                            </div>
-                          </div>
-                          <b className="text-[#150f26] dark:text-white font-semibold">11 / 16</b>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#7c3aed]" style={{ width: "69%" }} />
-                        </div>
-                        <div className="flex justify-between text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                          <span>69% booked</span>
-                          <span>Next free: 6:15 PM</span>
-                        </div>
-                      </div>
-
-                      {/* Doctor 3 */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-bold text-[10px] flex items-center justify-center">
-                              KI
-                            </span>
-                            <div>
-                              <b className="text-[#150f26] dark:text-white font-semibold">Dr. Kavya Iyer</b>
-                              <span className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] block -mt-0.5">Pediatrics</span>
-                            </div>
-                          </div>
-                          <b className="text-[#150f26] dark:text-white font-semibold">20 / 20</b>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-amber-500" style={{ width: "100%" }} />
-                        </div>
-                        <div className="flex justify-between text-[11px]">
-                          <span className="text-amber-600 dark:text-amber-400 font-semibold">Fully booked</span>
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Next free: Tomorrow 9:00 AM</span>
-                        </div>
-                      </div>
-
-                      {/* Doctor 4 */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold text-[10px] flex items-center justify-center">
-                              IQ
-                            </span>
-                            <div>
-                              <b className="text-[#150f26] dark:text-white font-semibold">Dr. Imran Qureshi</b>
-                              <span className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] block -mt-0.5">Orthopedics</span>
-                            </div>
-                          </div>
-                          <b className="text-[#150f26] dark:text-white font-semibold">6 / 16</b>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#7c3aed]" style={{ width: "38%" }} />
-                        </div>
-                        <div className="flex justify-between text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                          <span>38% booked</span>
-                          <span>Next free: 5:45 PM</span>
-                        </div>
-                      </div>
+                  {/* Chart Legend & Quick Launch */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#EEF2F6] text-[12px] text-[#5B6B7F]">
+                    <div className="flex items-center gap-4">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#5144E0]" />
+                        <span>Total calls</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#0B6B4A]" />
+                        <span>Analyzed &amp; scored</span>
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange("voice")}
+                      className="text-[#3B30C4] font-medium hover:underline cursor-pointer"
+                    >
+                      Launch test call →
+                    </button>
                   </div>
                 </div>
 
-                {/* 2. Call outcomes */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white">
-                      Call outcomes
-                    </h3>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mb-4">
-                      How today&apos;s calls ended
-                    </p>
-
-                    {/* Donut and Legend */}
-                    <div className="flex items-center justify-center gap-5 py-2">
-                      <div className="relative w-32 h-32 shrink-0">
-                        <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90">
-                          <circle
-                            cx="21"
-                            cy="21"
-                            r="15.915"
-                            fill="none"
-                            className="stroke-[#f3f0fb] dark:stroke-[#1a1530]"
-                            strokeWidth="5.5"
-                          />
-                          {/* Booked 42% */}
-                          <circle
-                            cx="21"
-                            cy="21"
-                            r="15.915"
-                            fill="none"
-                            stroke="#6d28d9"
-                            strokeWidth="5.5"
-                            strokeDasharray="42 58"
-                            strokeDashoffset="25"
-                          />
-                          {/* Info shared 34% */}
-                          <circle
-                            cx="21"
-                            cy="21"
-                            r="15.915"
-                            fill="none"
-                            stroke="#3b82f6"
-                            strokeWidth="5.5"
-                            strokeDasharray="34 66"
-                            strokeDashoffset="-17"
-                          />
-                          {/* Escalated 6% */}
-                          <circle
-                            cx="21"
-                            cy="21"
-                            r="15.915"
-                            fill="none"
-                            stroke="#f97316"
-                            strokeWidth="5.5"
-                            strokeDasharray="6 94"
-                            strokeDashoffset="-51"
-                          />
-                          {/* Dropped 18% */}
-                          <circle
-                            cx="21"
-                            cy="21"
-                            r="15.915"
-                            fill="none"
-                            stroke="#94a3b8"
-                            strokeWidth="5.5"
-                            strokeDasharray="18 82"
-                            strokeDashoffset="-57"
-                          />
-                        </svg>
-                        <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <span className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white leading-tight">
-                            148
-                          </span>
-                          <span className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">calls today</span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#6d28d9]" />
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Booked</span>
-                          <b className="ml-auto font-bold text-[#150f26] dark:text-white">42%</b>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#3b82f6]" />
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Info shared</span>
-                          <b className="ml-auto font-bold text-[#150f26] dark:text-white">34%</b>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" />
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Escalated</span>
-                          <b className="ml-auto font-bold text-[#150f26] dark:text-white">6%</b>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#94a3b8]" />
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Dropped</span>
-                          <b className="ml-auto font-bold text-[#150f26] dark:text-white">18%</b>
-                        </div>
-                      </div>
+                {/* Right Column (4 Cols): Voice Agent + Connectors */}
+                <div className="lg:col-span-4 flex flex-col gap-4">
+                  {/* Voice agent summary card */}
+                  <div
+                    onClick={() => handleTabChange("voice")}
+                    className="hva-card cursor-pointer hover:border-[#5144E0]/60 transition-colors flex flex-col justify-between"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-[14px] font-semibold text-[#0A2540] m-0">Voice agent</p>
+                      <span className={`hva-tag ${twilioOverview?.configured ? "" : "hva-tag-n"}`}>
+                        {twilioOverview?.configured ? "Live" : "Setup"}
+                      </span>
                     </div>
-
-                    {/* 2 Stat Sub-boxes */}
-                    <div className="grid grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-                      <div className="p-2.5 rounded-xl bg-[#faf8ff] dark:bg-[#161226] border border-[#e6e0f5] dark:border-[#2b2347]">
-                        <div className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
-                          94%
-                        </div>
-                        <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2] leading-tight mt-0.5">
-                          Resolved without a human
-                        </div>
+                    <div className="mt-3 space-y-2 text-[12.5px]">
+                      <div className="flex items-center justify-between text-[#5B6B7F]">
+                        <span>Caller ID</span>
+                        <span className="font-mono font-semibold text-[#0A2540]">
+                          {twilioOverview?.phone_number || tenant?.phone_number || "Not configured"}
+                        </span>
                       </div>
-
-                      <div className="p-2.5 rounded-xl bg-[#faf8ff] dark:bg-[#161226] border border-[#e6e0f5] dark:border-[#2b2347]">
-                        <div className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
-                          2m 18s
-                        </div>
-                        <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2] leading-tight mt-0.5">
-                          Avg handling time
-                        </div>
+                      <div className="flex items-center justify-between text-[#5B6B7F]">
+                        <span>TTS Voice</span>
+                        <span className="font-medium text-[#0A2540] truncate ml-2">
+                          {(twilioOverview?.tts_voice || "Google.en-IN-Neural2-A").replace(/\./g, " ")}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[#5B6B7F]">
+                        <span>Languages</span>
+                        <span className="font-medium text-[#3B30C4]">En · Hi · Gu</span>
                       </div>
                     </div>
                   </div>
 
-                  <p className="text-[10.5px] text-[#86809e] dark:text-[#7f7899] mt-3 leading-relaxed">
-                    Dropped calls are down from 24% yesterday. Most drop-offs happen in the first 20 seconds.
-                  </p>
-                </div>
-
-                {/* 3. Languages */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white">
-                      Languages
-                    </h3>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mb-4">
-                      Caller language mix
-                    </p>
-
-                    {/* Bars Mix */}
-                    <div className="space-y-3.5">
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs font-medium">
-                          <span className="text-[#150f26] dark:text-white">Hinglish</span>
-                          <b className="text-[#150f26] dark:text-white font-bold">52%</b>
-                        </div>
-                        <div className="h-2 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#7c3aed]" style={{ width: "52%" }} />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs font-medium">
-                          <span className="text-[#150f26] dark:text-white">Hindi</span>
-                          <b className="text-[#150f26] dark:text-white font-bold">31%</b>
-                        </div>
-                        <div className="h-2 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#38bdf8]" style={{ width: "31%" }} />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs font-medium">
-                          <span className="text-[#150f26] dark:text-white">English</span>
-                          <b className="text-[#150f26] dark:text-white font-bold">17%</b>
-                        </div>
-                        <div className="h-2 rounded-full bg-[#f3f0fb] dark:bg-[#1a1530] overflow-hidden">
-                          <div className="h-full rounded-full bg-[#c084fc]" style={{ width: "17%" }} />
-                        </div>
-                      </div>
+                  {/* Integrations summary card */}
+                  <div
+                    onClick={() => handleTabChange("connectors")}
+                    className="hva-card flex-1 cursor-pointer hover:border-[#5144E0]/60 transition-colors"
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <p className="text-[14px] font-semibold text-[#0A2540] m-0">Integrations</p>
+                      <span className="text-[12px] font-medium text-[#3B30C4]">Configure →</span>
                     </div>
-
-                    {/* Booking Rate By Language */}
-                    <div className="mt-6 pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] mb-2.5">
-                        Booking rate by language
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Hinglish</span>
-                          <b className="text-[#150f26] dark:text-white font-bold">46%</b>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">Hindi</span>
-                          <b className="text-[#150f26] dark:text-white font-bold">41%</b>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-[#625b7e] dark:text-[#a29bc2]">English</span>
-                          <b className="text-[#150f26] dark:text-white font-bold">38%</b>
-                        </div>
-                      </div>
+                    <div className="flex items-center h-[40px] text-[13px]">
+                      <span className="flex-1 font-medium text-[#0A2540]">Google Calendar</span>
+                      <span className={`hva-tag ${connectorOverview.google_calendar ? "" : "hva-tag-n"}`}>
+                        {connectorOverview.google_calendar ? "Connected" : "Disconnected"}
+                      </span>
+                    </div>
+                    <div className="flex items-center h-[40px] border-t border-[#EEF2F6] text-[13px]">
+                      <span className="flex-1 font-medium text-[#0A2540]">Google Sheets</span>
+                      <span className={`hva-tag ${connectorOverview.google_sheets ? "" : "hva-tag-n"}`}>
+                        {connectorOverview.google_sheets ? "Connected" : "Disconnected"}
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Row 4: Recent calls (65%) + Needs attention (35%) */}
-              <div className="grid grid-cols-1 lg:grid-cols-[1.85fr_1fr] gap-4">
-                {/* Recent calls table */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white">
-                          Recent calls
-                        </h3>
-                        <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                          Latest conversations handled by the agent
-                        </p>
-                      </div>
+              {/* Row 3: Two Live Operational Feed Cards (Doctor Roster + Recent Voice Calls) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Active Doctor Roster Snapshot */}
+                <div className="hva-card flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-[#EEF2F6]">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-[#0A2540]">Doctor roster</h3>
+                      <p className="text-[12px] text-[#5B6B7F]">
+                        Available consultants and shift coverage
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange("doctors")}
+                      className="text-[12px] font-medium text-[#3B30C4] hover:underline cursor-pointer"
+                    >
+                      All {doctors.length} →
+                    </button>
+                  </div>
+
+                  {doctors.length === 0 ? (
+                    <div className="py-6 text-center text-[13px] text-[#5B6B7F]">
+                      No doctors registered yet. Click &ldquo;Doctors &amp; shifts&rdquo; to add consultants.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#EEF2F6]">
+                      {doctors.slice(0, 4).map((doc) => {
+                        const shifts = doc.availabilities?.filter((a) => a.is_available).length || 0;
+                        const initial =
+                          doc.full_name.replace(/^Dr\.?\s*/i, "").charAt(0).toUpperCase() || "D";
+                        return (
+                          <div key={doc.id} className="py-2.5 flex items-center justify-between gap-3 text-[13px]">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="w-[30px] h-[30px] rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] font-semibold text-[12px] grid place-items-center shrink-0">
+                                {initial}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-[#0A2540] truncate">{doc.full_name}</div>
+                                <div className="text-[11.5px] text-[#5B6B7F] truncate">
+                                  {doc.specialization} · ₹{doc.consultation_fee ?? 500}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="hva-tag hva-tag-n shrink-0">{shifts}d / wk</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Recent Voice Sessions Snapshot */}
+                <div className="hva-card flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-[#EEF2F6]">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-[#0A2540]">Recent voice sessions</h3>
+                      <p className="text-[12px] text-[#5B6B7F]">
+                        Latest inbound and outbound patient calls
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange("analytics")}
+                      className="text-[12px] font-medium text-[#3B30C4] hover:underline cursor-pointer"
+                    >
+                      Inspect logs →
+                    </button>
+                  </div>
+
+                  {overviewCalls.length === 0 ? (
+                    <div className="py-6 flex flex-col items-center justify-center text-center gap-2">
+                      <p className="text-[13px] text-[#5B6B7F]">
+                        No voice sessions recorded yet.
+                      </p>
                       <button
                         type="button"
                         onClick={() => handleTabChange("voice")}
-                        className="text-xs font-semibold text-[#7c3aed] hover:underline cursor-pointer"
+                        className="hva-btn hva-btn-ghost !h-[32px] !text-[12px]"
                       >
-                        View all calls &gt;
+                        <Phone className="h-3.5 w-3.5 text-[#5144E0]" />
+                        <span>Start a test call</span>
                       </button>
                     </div>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-[#e6e0f5] dark:border-[#2b2347] text-[10.5px] uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2]">
-                            <th className="py-2.5 font-semibold">Time</th>
-                            <th className="py-2.5 font-semibold">Caller</th>
-                            <th className="py-2.5 font-semibold">Intent</th>
-                            <th className="py-2.5 font-semibold">Outcome</th>
-                            <th className="py-2.5 font-semibold">Duration</th>
-                            <th className="py-2.5 font-semibold text-right">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#ece8f8] dark:divide-[#241d38]">
-                          {/* Row 1 */}
-                          <tr>
-                            <td className="py-3 text-[#625b7e] dark:text-[#a29bc2] font-mono text-[11px]">5:24 PM</td>
-                            <td className="py-3">
-                              <div className="font-bold text-[#150f26] dark:text-white">+91 97••• •5521</div>
-                              <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">Hinglish</div>
-                            </td>
-                            <td className="py-3 text-[#150f26] dark:text-white">Book appointment</td>
-                            <td className="py-3">
-                              <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
-                                Booked
-                              </span>
-                            </td>
-                            <td className="py-3 font-mono text-[11px] text-[#625b7e] dark:text-[#a29bc2]">2m 41s</td>
-                            <td className="py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleTabChange("voice")}
-                                className="p-1 rounded-md text-[#625b7e] hover:text-[#7c3aed] transition-colors cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-
-                          {/* Row 2 */}
-                          <tr>
-                            <td className="py-3 text-[#625b7e] dark:text-[#a29bc2] font-mono text-[11px]">5:11 PM</td>
-                            <td className="py-3">
-                              <div className="font-bold text-[#150f26] dark:text-white">+91 98••• •0192</div>
-                              <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">Hindi</div>
-                            </td>
-                            <td className="py-3 text-[#150f26] dark:text-white">Clinic timings</td>
-                            <td className="py-3">
-                              <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">
-                                Info shared
-                              </span>
-                            </td>
-                            <td className="py-3 font-mono text-[11px] text-[#625b7e] dark:text-[#a29bc2]">1m 05s</td>
-                            <td className="py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleTabChange("voice")}
-                                className="p-1 rounded-md text-[#625b7e] hover:text-[#7c3aed] transition-colors cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-
-                          {/* Row 3 */}
-                          <tr>
-                            <td className="py-3 text-[#625b7e] dark:text-[#a29bc2] font-mono text-[11px]">4:58 PM</td>
-                            <td className="py-3">
-                              <div className="font-bold text-[#150f26] dark:text-white">+91 90••• •3347</div>
-                              <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">English</div>
-                            </td>
-                            <td className="py-3 text-[#150f26] dark:text-white font-medium">Emergency &bull; chest pain</td>
-                            <td className="py-3">
-                              <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300">
-                                Escalated
-                              </span>
-                            </td>
-                            <td className="py-3 font-mono text-[11px] text-[#625b7e] dark:text-[#a29bc2]">0m 52s</td>
-                            <td className="py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleTabChange("voice")}
-                                className="p-1 rounded-md text-[#625b7e] hover:text-[#7c3aed] transition-colors cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-
-                          {/* Row 4 */}
-                          <tr>
-                            <td className="py-3 text-[#625b7e] dark:text-[#a29bc2] font-mono text-[11px]">4:40 PM</td>
-                            <td className="py-3">
-                              <div className="font-bold text-[#150f26] dark:text-white">+91 99••• •8810</div>
-                              <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">English</div>
-                            </td>
-                            <td className="py-3 text-[#150f26] dark:text-white">Reschedule visit</td>
-                            <td className="py-3">
-                              <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
-                                Booked
-                              </span>
-                            </td>
-                            <td className="py-3 font-mono text-[11px] text-[#625b7e] dark:text-[#a29bc2]">2m 12s</td>
-                            <td className="py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleTabChange("voice")}
-                                className="p-1 rounded-md text-[#625b7e] hover:text-[#7c3aed] transition-colors cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-
-                          {/* Row 5 */}
-                          <tr>
-                            <td className="py-3 text-[#625b7e] dark:text-[#a29bc2] font-mono text-[11px]">4:22 PM</td>
-                            <td className="py-3">
-                              <div className="font-bold text-[#150f26] dark:text-white">+91 95••• •6403</div>
-                              <div className="text-[10px] text-[#625b7e] dark:text-[#a29bc2]">Hindi</div>
-                            </td>
-                            <td className="py-3 text-[#150f26] dark:text-white">Doctor availability</td>
-                            <td className="py-3">
-                              <span className="inline-block px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                Dropped
-                              </span>
-                            </td>
-                            <td className="py-3 font-mono text-[11px] text-[#625b7e] dark:text-[#a29bc2]">0m 18s</td>
-                            <td className="py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleTabChange("voice")}
-                                className="p-1 rounded-md text-[#625b7e] hover:text-[#7c3aed] transition-colors cursor-pointer"
-                              >
-                                <FileText className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
+                  ) : (
+                    <div className="divide-y divide-[#EEF2F6]">
+                      {overviewCalls.slice(0, 4).map((c) => (
+                        <div key={c.id} className="py-2.5 flex items-center justify-between gap-3 text-[13px]">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-[30px] h-[30px] rounded-[8px] bg-[#E3F6EE] text-[#0B6B4A] font-semibold text-[12px] grid place-items-center shrink-0">
+                              {(c.patient_name || "P").charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-[#0A2540] truncate">
+                                {c.patient_name || "Patient"}{" "}
+                                <span className="font-mono text-[11.5px] font-normal text-[#5B6B7F]">
+                                  {c.caller_phone || ""}
+                                </span>
+                              </div>
+                              <div className="text-[11.5px] text-[#5B6B7F]">
+                                {c.duration_seconds}s{c.language ? ` · ${c.language}` : ""}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`hva-tag shrink-0 ${
+                              c.analysis_status === "completed" ? "" : "hva-tag-w"
+                            }`}
+                          >
+                            {c.analysis_status === "completed"
+                              ? c.agent_score
+                                ? `${c.agent_score.toFixed(1)}/10`
+                                : "Done"
+                              : "Pending"}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                </div>
-
-                {/* Needs attention */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-base text-[#150f26] dark:text-white">
-                      Needs attention
-                    </h3>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mb-4">
-                      3 items waiting on you
-                    </p>
-
-                    <div className="space-y-3">
-                      {/* Item 1 */}
-                      <div className="p-3.5 rounded-xl border border-red-200/80 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20 space-y-2.5">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-6 h-6 rounded-md bg-red-100 dark:bg-red-950/60 text-red-500 flex items-center justify-center shrink-0 mt-0.5">
-                            <AlertTriangle className="h-3.5 w-3.5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#150f26] dark:text-white">
-                              Emergency call escalated
-                            </div>
-                            <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                              Chest pain reported &bull; 4:58 PM
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleTabChange("voice")}
-                            className="px-3 py-1 rounded-lg bg-[#6d28d9] hover:bg-[#5b21b6] text-white text-[11px] font-semibold transition-all cursor-pointer"
-                          >
-                            Call back
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleTabChange("voice")}
-                            className="px-3 py-1 rounded-lg border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white text-[11px] font-medium hover:bg-white dark:hover:bg-[#1e1736] transition-all cursor-pointer"
-                          >
-                            Transcript
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Item 2 */}
-                      <div className="p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-950/20 space-y-2.5">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-6 h-6 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
-                            <Calendar className="h-3.5 w-3.5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#150f26] dark:text-white">
-                              2 bookings failed
-                            </div>
-                            <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                              Dr. Kavya Iyer is fully booked today
-                            </div>
-                          </div>
-                        </div>
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleTabChange("doctors")}
-                            className="px-3 py-1 rounded-lg border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white text-[11px] font-medium hover:bg-white dark:hover:bg-[#1e1736] transition-all cursor-pointer"
-                          >
-                            Open schedule
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Item 3 */}
-                      <div className="p-3.5 rounded-xl border border-blue-200/80 dark:border-blue-900/40 bg-blue-50/40 dark:bg-blue-950/20 space-y-2.5">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-6 h-6 rounded-md bg-blue-100 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
-                            <Phone className="h-3.5 w-3.5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#150f26] dark:text-white">
-                              3 callbacks pending
-                            </div>
-                            <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                              Patients asked for a human follow-up
-                            </div>
-                          </div>
-                        </div>
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleTabChange("voice")}
-                            className="px-3 py-1 rounded-lg border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white text-[11px] font-medium hover:bg-white dark:hover:bg-[#1e1736] transition-all cursor-pointer"
-                          >
-                            Review
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 5: Telemetry Footer Bar */}
-              <div className="p-4 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm flex items-center justify-between flex-wrap gap-4">
-                <div className="flex items-center flex-wrap gap-4 text-xs">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#d1fae5] dark:bg-[rgba(16,185,129,0.16)] text-[#059669] dark:text-[#34d399]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    All services running
-                  </span>
-                  <span className="text-[#625b7e] dark:text-[#a29bc2] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    API server <b className="text-[#150f26] dark:text-white font-semibold">42 ms</b>
-                  </span>
-                  <span className="text-[#625b7e] dark:text-[#a29bc2] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    Database <b className="text-[#150f26] dark:text-white font-semibold">6 ms</b>
-                  </span>
-                  <span className="text-[#625b7e] dark:text-[#a29bc2] flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    Task worker <b className="text-[#150f26] dark:text-white font-semibold">0 queued</b>
-                  </span>
-                </div>
-
-                <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                  Last checked 10 seconds ago
+                  )}
                 </div>
               </div>
             </div>
           )}
 
           {/* =========================================================================
-              VIEW 2: DOCTORS & SHIFTS (Exact Match with PatientsTab Theme & Layout)
+              VIEW 2: DOCTORS & SHIFTS (UI Redesign Table Card)
               ========================================================================= */}
           {activeTab === "doctors" && (
-            <div className="space-y-6">
-              {/* Operator Read-Only Banner */}
+            <div className="flex flex-col gap-4 flex-1 min-h-0">
               {isOperator && (
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center gap-3">
-                  <ShieldAlert className="h-5 w-5 shrink-0" />
-                  <div className="text-xs sm:text-sm">
-                    <span className="font-semibold">Operator View Only:</span> You have read-only access. You can view doctor schedules, fees, and shifts.
-                  </div>
+                <div className="hva-card py-3 px-4 bg-[#FFF3E0]/50 border-[#FDE68A] text-[#9A5200] flex items-center gap-2.5 text-[13px]">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>
+                    <strong className="font-semibold">Operator View Only:</strong> You have read-only access to doctor schedules, fees, and shifts.
+                  </span>
                 </div>
               )}
 
-              {/* VIEW A: ZOHO PEOPLE-STYLE DAY-WISE DUTY ROSTER DASHBOARD */}
               {doctorViewMode === "calendar" ? (
                 <DutyRosterDashboard
                   doctors={doctors}
@@ -2146,18 +2106,17 @@ export const HospitalDashboard: React.FC = () => {
                   showToast={showToast}
                 />
               ) : (
-                /* VIEW B: DOCTOR ROSTER TABLE (Clean Table starting directly with Search & Filters) */
-                <div className="p-6 rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-6">
-                  {/* Filter & Search Bar */}
+                <div className="p-6 rounded-[12px] bg-white border border-[#E3E8EE] shadow-sm space-y-6">
+                  {/* Filter Strip (Matches Patient details) */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-8 relative">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#a29bc2]" />
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7A8C]" />
                       <input
                         type="text"
                         value={doctorSearchQuery}
                         onChange={(e) => setDoctorSearchQuery(e.target.value)}
                         placeholder="Search doctors by name or specialization..."
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white placeholder:text-[#a29bc2] focus:outline-none focus:border-[#7c3aed] transition-colors"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-[10px] bg-[#F6F9FC] border border-[#E3E8EE] text-xs sm:text-sm text-[#0A2540] placeholder:text-[#6B7A8C] focus:outline-none focus:border-[#5144E0] transition-colors"
                       />
                     </div>
                     <div className="sm:col-span-4">
@@ -2165,122 +2124,125 @@ export const HospitalDashboard: React.FC = () => {
                         value={selectedSpecialty}
                         onChange={(val) => setSelectedSpecialty(val)}
                         options={[
-                          { value: "", label: "All Specializations" },
+                          { value: "", label: "All specializations" },
                           ...allSpecialties.map((spec) => ({ value: spec, label: spec })),
                         ]}
                       />
                     </div>
                   </div>
 
-                  {/* Doctor Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-[#fcfaff] dark:bg-white/[0.02] border-b border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] uppercase font-semibold text-[11px] tracking-wider">
-                        <tr>
-                          <th className="py-3.5 px-4 text-center w-12 font-mono">#</th>
-                          <th className="py-3.5 px-5">Doctor Name</th>
-                          <th className="py-3.5 px-4">Specialization</th>
-                          <th className="py-3.5 px-4">Fee &amp; Slot</th>
-                          <th className="py-3.5 px-4">Weekly Schedule</th>
-                          <th className="py-3.5 px-4">Status</th>
-                          {!isOperator && <th className="py-3.5 px-5 text-right">Actions</th>}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#f0ebfa] dark:divide-[#251e3e]">
-                        {doctors.map((doc, docIdx) => {
-                          const activeShiftsCount =
-                            doc.availabilities?.filter((a) => a.is_available).length || 0;
-                          const initial =
-                            doc.full_name.replace(/^Dr\.?\s*/i, "").charAt(0).toUpperCase() || "D";
+                  {/* Doctors Table (Exact Patient Details Table UI) */}
+                  {doctors.length === 0 ? (
+                    <div className="py-16 text-center border-2 border-dashed border-[#E3E8EE] rounded-[12px] p-8 space-y-3">
+                      <div className="w-12 h-12 rounded-[12px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center mx-auto">
+                        <Stethoscope className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-[#0A2540]">No doctors found</h3>
+                        <p className="text-xs text-[#5B6B7F] mt-1 max-w-md mx-auto">
+                          No doctors matched your filter criteria. Try adjusting the search or add a new doctor.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#F6F9FC] border-b border-[#E3E8EE] text-[#5B6B7F] uppercase font-semibold text-[11px] tracking-wider">
+                          <tr>
+                            <th className="py-3.5 px-5">Doctor Name</th>
+                            <th className="py-3.5 px-4">Specialization</th>
+                            <th className="py-3.5 px-4">Fee &amp; Slot</th>
+                            <th className="py-3.5 px-4">Weekly Schedule</th>
+                            <th className="py-3.5 px-4">Status</th>
+                            {!isOperator && <th className="py-3.5 px-5 text-right">Actions</th>}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#EEF2F6]">
+                          {doctors.map((doc) => {
+                            const activeShiftsCount =
+                              doc.availabilities?.filter((a) => a.is_available).length || 0;
+                            const initial =
+                              doc.full_name.replace(/^Dr\.?\s*/i, "").charAt(0).toUpperCase() || "D";
 
-                          return (
-                            <tr
-                              key={doc.id}
-                              className="hover:bg-[#fbf9ff] dark:hover:bg-white/[0.02] transition-colors"
-                            >
-                              {/* Serial Number */}
-                              <td className="py-3.5 px-4 text-center font-mono text-[11px] font-bold text-[#8b84a6] dark:text-[#7a7299]">
-                                {docIdx + 1}
-                              </td>
-
-                              {/* Doctor Name & Avatar */}
-                              <td className="py-3.5 px-5 whitespace-nowrap">
-                                <div className="flex items-center gap-3">
-                                  <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-[#7c3aed] dark:text-purple-300 font-bold grid place-items-center text-xs shrink-0">
-                                    {initial}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <div className="font-semibold text-[#150f26] dark:text-white">
-                                      {doc.full_name}
+                            return (
+                              <tr
+                                key={doc.id}
+                                className="hover:bg-[#F6F9FC] transition-colors"
+                              >
+                                {/* Name & Avatar */}
+                                <td className="py-3.5 px-5 whitespace-nowrap">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-[9px] bg-[#EEF0FF] text-[#3B30C4] font-bold grid place-items-center text-xs shrink-0">
+                                      {initial}
                                     </div>
-                                    <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] font-mono">
-                                      {doc.email || "No email"}
+                                    <div>
+                                      <div className="font-semibold text-[#0A2540]">
+                                        {doc.full_name}
+                                      </div>
+                                      <div className="text-[11px] text-[#5B6B7F]">
+                                        {doc.email || "OPD Consultant"}
+                                      </div>
                                     </div>
-                                  </div>
-                                </div>
-                              </td>
-
-                              {/* Specialization */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-50 dark:bg-purple-950/40 text-[#7c3aed] dark:text-purple-300">
-                                  <Stethoscope className="h-3 w-3" />
-                                  <span>{doc.specialization}</span>
-                                </span>
-                              </td>
-
-                              {/* Fee & Slot */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-mono font-medium">
-                                  <span>₹{doc.consultation_fee ?? 500}</span>
-                                  <span className="text-[10px] text-emerald-500">· {doc.slot_duration_minutes || 30}m</span>
-                                </div>
-                              </td>
-
-                              {/* Weekly Schedule */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f3f0fb] dark:bg-[#1f1938] text-xs font-semibold text-[#6d28d9] dark:text-[#c084fc]">
-                                  <Clock className="h-3 w-3" />
-                                  <span>{activeShiftsCount} days / wk</span>
-                                </span>
-                              </td>
-
-                              {/* Status */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100/70 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                  Active
-                                </span>
-                              </td>
-
-                              {/* Actions */}
-                              {!isOperator && (
-                                <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenEditDoctorModal(doc)}
-                                      className="p-1.5 rounded-lg text-[#625b7e] hover:text-[#7c3aed] hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors cursor-pointer"
-                                      title="Edit doctor"
-                                    >
-                                      <Edit3 className="h-3.5 w-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRequestDeleteDoctor(doc.id, doc.full_name)}
-                                      className="p-1.5 rounded-lg text-[#625b7e] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                                      title="Delete doctor"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
                                   </div>
                                 </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+
+                                {/* Specialization Badge */}
+                                <td className="py-3.5 px-4 whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] font-medium">
+                                    {doc.specialization}
+                                  </span>
+                                </td>
+
+                                {/* Consultation Fee & Slot */}
+                                <td className="py-3.5 px-4 whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#E3F6EE] text-[#0B6B4A] font-mono font-medium">
+                                    ₹{doc.consultation_fee ?? 500} · {doc.slot_duration_minutes || 15}m
+                                  </span>
+                                </td>
+
+                                {/* Weekly Schedule */}
+                                <td className="py-3.5 px-4 whitespace-nowrap text-[#5B6B7F]">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#EEF2F6] text-[#425466]">
+                                    <Clock className="h-3 w-3 text-[#5144E0]" />
+                                    <span>{activeShiftsCount} days / week</span>
+                                  </span>
+                                </td>
+
+                                {/* Status */}
+                                <td className="py-3.5 px-4 whitespace-nowrap">
+                                  <span className="hva-tag">Active</span>
+                                </td>
+
+                                {/* Actions */}
+                                {!isOperator && (
+                                  <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                                    <div className="flex items-center justify-end gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenEditDoctorModal(doc)}
+                                        className="p-1.5 rounded-[8px] text-[#5B6B7F] hover:text-[#3B30C4] hover:bg-[#EEF0FF] transition-colors cursor-pointer"
+                                        title="Edit Doctor & Shift Schedule"
+                                      >
+                                        <Edit3 className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRequestDeleteDoctor(doc.id, doc.full_name)}
+                                        className="p-1.5 rounded-[8px] text-[#5B6B7F] hover:text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors cursor-pointer"
+                                        title="Remove Doctor"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2330,63 +2292,55 @@ export const HospitalDashboard: React.FC = () => {
               VIEW 5: HOSPITAL PROFILE & WEEKLY OPERATING CALENDAR (2-Column Grid: Location & Contacts on Left, Weekly Schedule on Right)
               ========================================================================= */}
           {activeTab === "profile" && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Left Column: Clinic Location (Top) & Contact Lines (Bottom) */}
-              <div className="lg:col-span-5 space-y-6">
+              <div className="lg:col-span-5 space-y-4 min-w-0">
                 {/* Card 1: Clinic Location & Regional Settings */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_12px_30px_-18px_rgba(76,29,149,0.4)] dark:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.8)] space-y-4">
-                  <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-[#7c3aed]" />
+                <div className="hva-card space-y-4">
+                  <h3 className="text-[14px] font-semibold text-[#0A2540] flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-[#5144E0]" strokeWidth={1.8} />
                     <span>Clinic location &amp; timezone</span>
                   </h3>
 
                   {/* Street Address */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
-                      Physical clinic address
-                    </label>
-                    <div className="flex items-center gap-2.5 px-3.5 h-11 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530]">
-                      <MapPin className="h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                  <div className="min-w-0">
+                    <label className="hva-lbl">Physical clinic address</label>
+                    <div className="flex items-center gap-2.5 px-3 h-[38px] rounded-[8px] border border-[#D5DCE5] bg-white focus-within:border-[#5144E0]">
+                      <MapPin className="h-4 w-4 text-[#6B7A8C] shrink-0" />
                       <input
                         type="text"
                         placeholder="Street address, wing, floor..."
                         value={address.street}
                         onChange={(e) => setAddress((prev) => ({ ...prev, street: e.target.value }))}
-                        className="flex-1 bg-transparent text-xs font-medium text-[#150f26] dark:text-white focus:outline-none"
+                        className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0A2540] placeholder-[#6B7A8C] focus:outline-none"
                       />
                     </div>
                   </div>
 
                   {/* City, State, PIN */}
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase block mb-1">
-                        City
-                      </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="min-w-0">
+                      <label className="hva-lbl">City</label>
                       <input
                         type="text"
                         placeholder="City"
                         value={address.city}
                         onChange={(e) => setAddress((prev) => ({ ...prev, city: e.target.value }))}
-                        className="w-full h-11 px-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530] text-xs font-medium text-[#150f26] dark:text-white focus:outline-none"
+                        className="hva-in"
                       />
                     </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase block mb-1">
-                        State
-                      </label>
+                    <div className="min-w-0">
+                      <label className="hva-lbl">State</label>
                       <input
                         type="text"
                         placeholder="State"
                         value={address.state}
                         onChange={(e) => setAddress((prev) => ({ ...prev, state: e.target.value }))}
-                        className="w-full h-11 px-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530] text-xs font-medium text-[#150f26] dark:text-white focus:outline-none"
+                        className="hva-in"
                       />
                     </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase block mb-1">
-                        PIN Code
-                      </label>
+                    <div className="min-w-0">
+                      <label className="hva-lbl">PIN Code</label>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -2400,16 +2354,14 @@ export const HospitalDashboard: React.FC = () => {
                             postal_code: e.target.value.replace(/\D/g, "").slice(0, 6),
                           }))
                         }
-                        className="w-full h-11 px-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530] text-xs font-medium text-[#150f26] dark:text-white focus:outline-none"
+                        className="hva-in"
                       />
                     </div>
                   </div>
 
                   {/* Timezone */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
-                      Regional schedule timezone
-                    </label>
+                  <div className="min-w-0">
+                    <label className="hva-lbl">Regional schedule timezone</label>
                     <CustomSelect
                       value={timezone}
                       onChange={setTimezone}
@@ -2425,77 +2377,73 @@ export const HospitalDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Card 2: Contact Lines & Direct Portal (Positioned directly underneath Clinic Location) */}
-                <div className="p-6 rounded-[20px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_12px_30px_-18px_rgba(76,29,149,0.4)] dark:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.8)] space-y-4">
-                  <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-[#7c3aed]" />
+                {/* Card 2: Contact Lines & Direct Portal */}
+                <div className="hva-card space-y-4">
+                  <h3 className="text-[14px] font-semibold text-[#0A2540] flex items-center gap-2">
+                    <Phone className="h-4 w-4 text-[#5144E0]" strokeWidth={1.8} />
                     <span>Contact lines &amp; portal</span>
                   </h3>
 
                   {/* Main Phone */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
-                      Hospital main phone
-                    </label>
-                    <div className="flex items-center gap-2.5 px-3.5 h-11 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530]">
-                      <Phone className="h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                  <div className="min-w-0">
+                    <label className="hva-lbl">Hospital main phone</label>
+                    <div className="flex items-center gap-2.5 px-3 h-[38px] rounded-[8px] border border-[#D5DCE5] bg-white focus-within:border-[#5144E0]">
+                      <Phone className="h-4 w-4 text-[#6B7A8C] shrink-0" />
                       <input
                         type="tel"
                         inputMode="tel"
                         placeholder="+91 98765 43210"
                         value={phoneNumber}
                         onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9+\s-]/g, ""))}
-                        className="flex-1 bg-transparent text-xs font-medium text-[#150f26] dark:text-white focus:outline-none"
+                        className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0A2540] placeholder-[#6B7A8C] focus:outline-none"
                       />
                     </div>
                   </div>
 
                   {/* Emergency Helpline */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#625b7e] dark:text-[#a29bc2] uppercase tracking-wider">
-                      Emergency helpline
-                    </label>
-                    <div className="flex items-center gap-2.5 px-3.5 h-11 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530]">
-                      <AlertCircle className="h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                  <div className="min-w-0">
+                    <label className="hva-lbl">Emergency helpline</label>
+                    <div className="flex items-center gap-2.5 px-3 h-[38px] rounded-[8px] border border-[#D5DCE5] bg-white focus-within:border-[#5144E0]">
+                      <AlertCircle className="h-4 w-4 text-[#6B7A8C] shrink-0" />
                       <input
                         type="tel"
                         inputMode="tel"
                         placeholder="102 or 011-26567890"
                         value={emergencyContact}
                         onChange={(e) => setEmergencyContact(e.target.value.replace(/[^0-9+\s-]/g, ""))}
-                        className="flex-1 bg-transparent text-xs font-medium text-[#150f26] dark:text-white focus:outline-none"
+                        className="flex-1 min-w-0 bg-transparent text-[13.5px] text-[#0A2540] placeholder-[#6B7A8C] focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Right Column: Weekly Operating Schedule (Calendar UI matching reference) */}
-              <div className="lg:col-span-7">
-                <div className="p-6 sm:p-7 rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_12px_30px_-18px_rgba(76,29,149,0.4)] dark:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.8)]">
+              {/* Right Column: Weekly Operating Schedule */}
+              <div className="lg:col-span-7 min-w-0">
+                <div className="hva-card">
                   {/* Header: Title, Subtitle & Month Badge */}
-                  <div className="flex items-start justify-between gap-3 mb-5">
+                  <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-start gap-3">
-                      <div className="p-2.5 rounded-xl bg-purple-100/70 dark:bg-purple-950/70 text-[#7c3aed] shrink-0 mt-0.5">
-                        <Calendar className="h-5 w-5" />
+                      <div className="w-8 h-8 rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center shrink-0 mt-0.5">
+                        <Calendar className="h-4 w-4" strokeWidth={1.8} />
                       </div>
                       <div>
-                        <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white leading-tight">
+                        <h3 className="text-[14px] font-semibold text-[#0A2540] leading-tight">
                           Weekly operating schedule
                         </h3>
-                        <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mt-0.5 leading-relaxed">
+                        <p className="text-[13px] text-[#5B6B7F] mt-0.5 leading-relaxed">
                           Tap a weekday to open or close it every week. Tap any date to mark a one-off holiday.
                         </p>
                       </div>
                     </div>
 
-                    <div className="px-3.5 py-1.5 rounded-full bg-[#f3f0fb] dark:bg-[#1f1938] text-xs font-semibold text-[#6d28d9] dark:text-[#c084fc] shrink-0 border border-[#e6e0f5] dark:border-[#2b2347] whitespace-nowrap">
+                    <div className="px-3 py-1 rounded-full bg-[#EEF0FF] text-[12px] font-medium text-[#3B30C4] shrink-0 whitespace-nowrap">
                       {currentMonthLabel}
                     </div>
                   </div>
 
                   {/* Top Weekday Buttons (Mon to Sun) */}
-                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                     {WEEKDAYS.map((day) => {
                       const h = operatingHours.find((item) => item.day_of_week === day.index);
                       const isOpen = h ? !h.is_closed : day.index !== 6;
@@ -2509,16 +2457,16 @@ export const HospitalDashboard: React.FC = () => {
                           type="button"
                           onClick={() => handleToggleOperatingDay(day.index)}
                           title={`Click to ${isOpen ? "close" : "open"} ${day.label}`}
-                          className={`py-2 sm:py-2.5 px-1 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center select-none shadow-sm ${
+                          className={`py-2 px-1 rounded-[8px] text-center transition-all cursor-pointer flex flex-col items-center justify-center select-none ${
                             isOpen
-                              ? "bg-[#6d28d9] text-white hover:bg-[#5b21b6]"
-                              : "bg-white dark:bg-[#161226] border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white hover:border-[#6d28d9]"
+                              ? "bg-[#5144E0] text-white hover:bg-[#4338CA] shadow-[0_1px_2px_rgba(81,68,224,0.3)]"
+                              : "bg-white border border-[#E3E8EE] text-[#0A2540] hover:border-[#5144E0]"
                           }`}
                         >
-                          <span className="font-bold text-xs sm:text-sm leading-tight">{day.label}</span>
+                          <span className="font-semibold text-[12px] leading-tight">{day.label}</span>
                           <span
-                            className={`text-[10px] sm:text-xs font-medium leading-tight mt-0.5 ${
-                              isOpen ? "text-purple-100" : "text-[#8b84a6] dark:text-[#7a7299]"
+                            className={`text-[10.5px] font-medium leading-tight mt-0.5 ${
+                              isOpen ? "text-[#E0E7FF]" : "text-[#6B7A8C]"
                             }`}
                           >
                             {timeText}
@@ -2529,10 +2477,10 @@ export const HospitalDashboard: React.FC = () => {
                   </div>
 
                   {/* 7-Column Calendar Grid */}
-                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5 mt-3 sm:mt-3.5">
+                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mt-3">
                     {/* Spacers for days before the 1st */}
                     {Array.from({ length: startOffset }).map((_, i) => (
-                      <div key={`spacer-${i}`} className="min-h-[56px] sm:min-h-[64px]" />
+                      <div key={`spacer-${i}`} className="min-h-[54px] sm:min-h-[60px]" />
                     ))}
 
                     {/* Days 1 through totalDaysInMonth */}
@@ -2558,36 +2506,36 @@ export const HospitalDashboard: React.FC = () => {
                               ? `Day ${dayNum}: Off duty (Click to mark Holiday)`
                               : `Day ${dayNum}: Open ${timeText} (Click to mark Holiday)`
                           }
-                          className={`relative rounded-xl sm:rounded-2xl p-2 sm:p-2.5 flex flex-col justify-between min-h-[56px] sm:min-h-[64px] transition-all cursor-pointer select-none text-left ${
+                          className={`relative rounded-[10px] p-2 flex flex-col justify-between min-h-[54px] sm:min-h-[60px] transition-all cursor-pointer select-none text-left ${
                             isHoliday
-                              ? "bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-400 dark:border-amber-500 shadow-sm"
+                              ? "bg-[#FFF3E0] border border-[#F59E0B]"
                               : isRegularClosed
-                              ? "calendar-off-striped border border-[#e6e0f5] dark:border-[#2b2347]"
-                              : "bg-[#f1edfc] dark:bg-[#1e1738] border border-[#e2daf5] dark:border-[#2e2350] hover:border-[#7c3aed]"
+                              ? "calendar-off-striped border border-[#E3E8EE]"
+                              : "bg-[#F6F9FC] border border-[#E3E8EE] hover:border-[#5144E0]"
                           } ${
                             isToday
-                              ? "border-2 border-[#150f26] dark:border-white shadow-sm ring-1 ring-[#150f26]/20 dark:ring-white/20"
+                              ? "ring-2 ring-[#5144E0] border-[#5144E0]"
                               : ""
                           }`}
                         >
                           <span
-                            className={`font-bold text-xs sm:text-sm leading-none ${
+                            className={`font-semibold text-[12px] leading-none ${
                               isHoliday
-                                ? "text-amber-900 dark:text-amber-200"
+                                ? "text-[#9A5200]"
                                 : isRegularClosed
-                                ? "text-[#625b7e] dark:text-[#a29bc2]"
-                                : "text-[#150f26] dark:text-white"
+                                ? "text-[#6B7A8C]"
+                                : "text-[#0A2540]"
                             }`}
                           >
                             {dayNum}
                           </span>
                           <span
-                            className={`text-[10px] sm:text-xs font-medium leading-none ${
+                            className={`text-[10.5px] font-medium leading-none ${
                               isHoliday
-                                ? "text-amber-700 dark:text-amber-300 font-semibold"
+                                ? "text-[#9A5200] font-semibold"
                                 : isRegularClosed
-                                ? "text-[#8b84a6] dark:text-[#7a7299]"
-                                : "text-[#625b7e] dark:text-[#a29bc2]"
+                                ? "text-[#6B7A8C]"
+                                : "text-[#5B6B7F]"
                             }`}
                           >
                             {isHoliday ? "Holiday" : timeText}
@@ -2598,42 +2546,42 @@ export const HospitalDashboard: React.FC = () => {
                   </div>
 
                   {/* Bottom Footer: Legend & Summary */}
-                  <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-[#f0ebfa] dark:border-[#241c3d] mt-4">
+                  <div className="flex items-center justify-between flex-wrap gap-3 pt-3.5 border-t border-[#EEF2F6] mt-4">
                     {/* Left: Legend items */}
-                    <div className="flex items-center gap-3.5 sm:gap-5 text-xs text-[#625b7e] dark:text-[#a29bc2] flex-wrap">
+                    <div className="flex items-center gap-4 text-[12px] text-[#5B6B7F] flex-wrap">
                       {/* Open Timing */}
-                      <div className="flex items-center gap-1.5 sm:gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#6d28d9] shrink-0" />
-                        <span className="font-medium text-[#150f26] dark:text-white">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#5144E0] shrink-0" />
+                        <span className="font-medium text-[#0A2540]">
                           {legendOpenText}
                         </span>
                         <button
                           type="button"
                           onClick={() => setShowShiftModal(true)}
-                          className="p-1 rounded hover:bg-purple-100 dark:hover:bg-purple-950/60 text-[#7c3aed] transition-colors cursor-pointer"
+                          className="p-1 rounded-[6px] hover:bg-[#EEF0FF] text-[#3B30C4] transition-colors cursor-pointer"
                           title="Customize Shift Timings & Presets"
                         >
-                          <Edit3 className="w-3 h-3" />
+                          <Edit3 className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
                       {/* Off Duty */}
-                      <div className="flex items-center gap-1.5 sm:gap-2">
-                        <span className="w-3.5 h-3.5 rounded-sm border border-[#d8d0ec] dark:border-[#382e56] calendar-off-striped shrink-0" />
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3.5 h-3.5 rounded-[4px] border border-[#E3E8EE] calendar-off-striped shrink-0" />
                         <span className="font-medium">Off duty</span>
                       </div>
 
                       {/* Holiday */}
-                      <div className="flex items-center gap-1.5 sm:gap-2">
-                        <span className="w-3.5 h-3.5 rounded-sm border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/40 shrink-0" />
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3.5 h-3.5 rounded-[4px] border border-[#F59E0B] bg-[#FFF3E0] shrink-0" />
                         <span className="font-medium">Holiday</span>
                       </div>
                     </div>
 
                     {/* Right: Summary Stats */}
-                    <div className="text-xs font-medium text-[#625b7e] dark:text-[#a29bc2]">
-                      <span className="text-[#150f26] dark:text-white font-bold">{openDaysCount}</span> open days this month,{" "}
-                      <span className="text-[#150f26] dark:text-white font-bold">{totalWeeklyOperatingHours} hrs / wk</span>
+                    <div className="text-[12px] text-[#5B6B7F]">
+                      <span className="text-[#0A2540] font-semibold">{openDaysCount}</span> open days this month ·{" "}
+                      <span className="text-[#0A2540] font-semibold">{totalWeeklyOperatingHours} hrs / wk</span>
                     </div>
                   </div>
                 </div>
@@ -2669,37 +2617,40 @@ export const HospitalDashboard: React.FC = () => {
               VIEW 8: VOICE AI CONFIGURATION & PROMPT SETTINGS
               ========================================================================= */}
           {activeTab === "settings" && (
-            <AgentConfigTab isOperator={isOperator} />
+            <AgentConfigTab
+              isOperator={isOperator}
+              portalContainer={headerActionsPortalNode}
+            />
           )}
-        </div>
-      </main>
+        </main>
+      </div>
 
       {/* =========================================================================
-          REGISTER / EDIT PHYSICIAN MODAL POPUP (Exact Reference Image Layout)
+          REGISTER / EDIT PHYSICIAN MODAL POPUP
           ========================================================================= */}
       {showDoctorModal &&
         createPortal(
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+            className="fixed inset-0 z-[100] bg-[#0A2540]/45 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowDoctorModal(false);
             }}
           >
-            <div className="relative w-full max-w-[1380px] w-[96vw] max-h-[92vh] flex flex-col rounded-[28px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.5)] overflow-hidden animate-in zoom-in-95 duration-150">
+            <div className="relative w-full max-w-[1280px] max-h-[92vh] flex flex-col rounded-[14px] bg-white border border-[#E3E8EE] shadow-[0_24px_60px_-12px_rgba(10,37,64,0.28)] overflow-hidden animate-in zoom-in-95 duration-150">
               {/* Modal Header */}
-              <div className="px-6 py-4 border-b border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-between shrink-0 bg-[#faf8fe] dark:bg-[#16112a]">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-[14px] bg-gradient-to-br from-[#6d28d9] to-[#9333ea] text-white grid place-items-center shadow-md shadow-purple-600/30">
-                    <Stethoscope className="h-5 w-5" />
+              <div className="px-6 py-4 border-b border-[#E3E8EE] flex items-center justify-between shrink-0 bg-white">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-[9px] bg-[#5144E0] text-white grid place-items-center shadow-[0_1px_2px_rgba(81,68,224,0.35)]">
+                    <Stethoscope className="h-[18px] w-[18px]" strokeWidth={1.8} />
                   </div>
                   <div>
-                    <h2 className="font-['Bricolage_Grotesque',sans-serif] text-lg sm:text-xl font-bold text-[#150f26] dark:text-white leading-tight">
+                    <h2 className="text-[16px] font-bold text-[#0A2540] leading-tight">
                       {editingDoctorId ? "Edit doctor details & shift schedule" : "Register new doctor"}
                     </h2>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                      Set doctor credentials, consultation fees, flexible weekly shifts, and duty calendar.
+                    <p className="text-[12.5px] text-[#5B6B7F] mt-0.5">
+                      Set doctor credentials, consultation fees, weekly shifts, and duty calendar.
                     </p>
                   </div>
                 </div>
@@ -2707,59 +2658,57 @@ export const HospitalDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowDoctorModal(false)}
-                  className="w-8 h-8 rounded-full border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1a1435] text-[#625b7e] hover:text-[#150f26] dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-[8px] border border-[#E3E8EE] bg-white text-[#5B6B7F] hover:text-[#0A2540] hover:bg-[#F6F9FC] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Modal Form: Full height container with scrollable body and pinned sticky footer */}
+              {/* Modal Form */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   handleSaveDoctor();
                 }}
                 noValidate
-                className="flex-1 flex flex-col min-h-0 overflow-hidden"
+                className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#F6F9FC]"
               >
                 {/* Scrollable Form Body */}
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
                   {doctorFormError && (
-                    <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-600 dark:text-red-400 font-semibold flex items-center gap-2">
+                    <div className="p-3 rounded-[8px] bg-[#FEE2E2] border border-[#FECACA] text-[12.5px] text-[#991B1B] font-medium flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span>{doctorFormError}</span>
                     </div>
                   )}
 
-                  {/* 2-Partition Responsive Grid: Left (7 cols) = Basic Details + Shift Form, Right (5 cols) = Calendar */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* LEFT COLUMN: Section 1 (Basic Details) on Top, Section 2 (Shift Schedule Form) Underneath */}
-                    <div className="lg:col-span-7 space-y-5">
-                      {/* SECTION 1: Basic Details & Credentials Card */}
-                      <div className="p-4 sm:p-5 rounded-2xl bg-[#faf8fe] dark:bg-[#16112a] border border-[#e6e0f5] dark:border-[#2b2347] space-y-4 shadow-xs">
-                        <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#e6e0f5] dark:border-[#2b2347]">
-                          <div className="p-1.5 rounded-lg bg-purple-100/70 dark:bg-purple-950/70 text-[#7c3aed]">
-                            <User className="h-4 w-4" />
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    {/* LEFT COLUMN */}
+                    <div className="lg:col-span-7 space-y-4">
+                      {/* SECTION 1 */}
+                      <div className="hva-card space-y-4">
+                        <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#EEF2F6]">
+                          <div className="w-7 h-7 rounded-[7px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center">
+                            <User className="h-4 w-4" strokeWidth={1.8} />
                           </div>
                           <div>
-                            <h4 className="text-xs font-bold text-[#150f26] dark:text-white leading-tight">
-                              Basic Details & Consultation Fees
+                            <h4 className="text-[13.5px] font-semibold text-[#0A2540] leading-tight">
+                              Basic Details &amp; Consultation Fees
                             </h4>
-                            <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+                            <p className="text-[12px] text-[#5B6B7F]">
                               Doctor's name, specialization, consultation fee, and slot duration.
                             </p>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          {/* Full Name */}
-                          <div className="space-y-1.5 sm:col-span-2">
-                            <label className="text-xs font-bold text-[#150f26] dark:text-white flex items-center justify-between">
-                              <span>Full name</span>
-                              <span className="text-purple-600 dark:text-purple-400 text-[10px] font-semibold">Required</span>
-                            </label>
+                          <div className="sm:col-span-2">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <label className="text-[12.5px] font-semibold text-[#425466]">Full name</label>
+                              <span className="text-[#3B30C4] text-[11px] font-medium">Required</span>
+                            </div>
                             <div className="relative">
-                              <User className="absolute left-3.5 top-3 h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                              <User className="absolute left-3 top-[11px] h-4 w-4 text-[#6B7A8C]" />
                               <input
                                 type="text"
                                 placeholder="Dr. Anita Sharma"
@@ -2767,19 +2716,18 @@ export const HospitalDashboard: React.FC = () => {
                                 onChange={(e) =>
                                   setDoctorFormData((prev) => ({ ...prev, full_name: e.target.value }))
                                 }
-                                className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#7c3aed] bg-white dark:bg-[#161128] text-xs font-medium text-[#150f26] dark:text-white placeholder-[#625b7e]/50 focus:outline-none focus:ring-1 focus:ring-[#7c3aed]"
+                                className="hva-in !pl-9"
                               />
                             </div>
                           </div>
 
-                          {/* Specialization */}
-                          <div className="space-y-1.5 sm:col-span-2">
-                            <label className="text-xs font-bold text-[#150f26] dark:text-white flex items-center justify-between">
-                              <span>Specialization</span>
-                              <span className="text-purple-600 dark:text-purple-400 text-[10px] font-semibold">Required</span>
-                            </label>
+                          <div className="sm:col-span-2">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <label className="text-[12.5px] font-semibold text-[#425466]">Specialization</label>
+                              <span className="text-[#3B30C4] text-[11px] font-medium">Required</span>
+                            </div>
                             <div className="relative">
-                              <Stethoscope className="absolute left-3.5 top-3 h-4 w-4 text-[#625b7e] dark:text-[#a29bc2]" />
+                              <Stethoscope className="absolute left-3 top-[11px] h-4 w-4 text-[#6B7A8C]" />
                               <input
                                 type="text"
                                 placeholder="General Physician"
@@ -2787,12 +2735,11 @@ export const HospitalDashboard: React.FC = () => {
                                 onChange={(e) =>
                                   setDoctorFormData((prev) => ({ ...prev, specialization: e.target.value }))
                                 }
-                                className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#161128] text-xs font-medium text-[#150f26] dark:text-white placeholder-[#625b7e]/50 focus:outline-none focus:border-[#7c3aed]"
+                                className="hva-in !pl-9"
                               />
                             </div>
 
-                            {/* Quick Specialty Pills */}
-                            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap pt-2">
                               {["General Physician", "Cardiology", "Pediatrics", "Orthopedics", "Dentistry", "Neurology"].map((spec) => {
                                 const isSelected = doctorFormData.specialization === spec;
                                 return (
@@ -2800,10 +2747,10 @@ export const HospitalDashboard: React.FC = () => {
                                     key={spec}
                                     type="button"
                                     onClick={() => setDoctorFormData((prev) => ({ ...prev, specialization: spec }))}
-                                    className={`px-3 py-1 rounded-full text-[11px] transition-all cursor-pointer ${
+                                    className={`px-2.5 py-1 rounded-full text-[11.5px] transition-all cursor-pointer ${
                                       isSelected
-                                        ? "border border-[#7c3aed] text-[#7c3aed] bg-purple-50/70 dark:bg-purple-950/40 font-semibold"
-                                        : "border border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] bg-white dark:bg-[#1a1435] hover:border-[#7c3aed] hover:text-[#7c3aed]"
+                                        ? "border border-[#5144E0] text-[#3B30C4] bg-[#EEF0FF] font-semibold"
+                                        : "border border-[#E3E8EE] text-[#5B6B7F] bg-white hover:border-[#5144E0] hover:text-[#3B30C4]"
                                     }`}
                                   >
                                     {spec}
@@ -2813,13 +2760,10 @@ export const HospitalDashboard: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* Consultation Fee */}
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-[#150f26] dark:text-white block">
-                              Consultation fee (₹ INR)
-                            </label>
+                          <div>
+                            <label className="hva-lbl">Consultation fee (₹ INR)</label>
                             <div className="relative">
-                              <span className="absolute left-3.5 top-2.5 text-xs font-bold text-[#625b7e] dark:text-[#a29bc2]">₹</span>
+                              <span className="absolute left-3 top-[9px] text-[13px] font-semibold text-[#5B6B7F]">₹</span>
                               <input
                                 type="number"
                                 placeholder="500"
@@ -2830,12 +2774,11 @@ export const HospitalDashboard: React.FC = () => {
                                     consultation_fee: Number(e.target.value),
                                   }))
                                 }
-                                className="w-full h-10 pl-8 pr-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#161128] text-xs font-semibold text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                                className="hva-in !pl-7"
                               />
                             </div>
 
-                            {/* Quick fee pills */}
-                            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap pt-2">
                               {[300, 500, 800, 1000, 1500].map((fee) => {
                                 const isSelected = doctorFormData.consultation_fee === fee;
                                 return (
@@ -2843,10 +2786,10 @@ export const HospitalDashboard: React.FC = () => {
                                     key={fee}
                                     type="button"
                                     onClick={() => setDoctorFormData((prev) => ({ ...prev, consultation_fee: fee }))}
-                                    className={`px-2.5 py-0.5 rounded-full text-[10.5px] transition-all cursor-pointer ${
+                                    className={`px-2.5 py-0.5 rounded-full text-[11px] transition-all cursor-pointer ${
                                       isSelected
-                                        ? "border border-[#7c3aed] text-[#7c3aed] bg-purple-50/70 dark:bg-purple-950/40 font-semibold"
-                                        : "border border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] bg-white dark:bg-[#1a1435] hover:border-[#7c3aed] hover:text-[#7c3aed]"
+                                        ? "border border-[#5144E0] text-[#3B30C4] bg-[#EEF0FF] font-semibold"
+                                        : "border border-[#E3E8EE] text-[#5B6B7F] bg-white hover:border-[#5144E0] hover:text-[#3B30C4]"
                                     }`}
                                   >
                                     ₹{fee}
@@ -2856,12 +2799,9 @@ export const HospitalDashboard: React.FC = () => {
                             </div>
                           </div>
 
-                          {/* Slot Duration */}
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-[#150f26] dark:text-white block">
-                              Slot duration
-                            </label>
-                            <div className="grid grid-cols-4 gap-2 pt-0.5">
+                          <div>
+                            <label className="hva-lbl">Slot duration</label>
+                            <div className="grid grid-cols-4 gap-2">
                               {SLOT_DURATIONS.map((dur) => {
                                 const isSelected = doctorFormData.slot_duration === dur;
                                 return (
@@ -2869,10 +2809,10 @@ export const HospitalDashboard: React.FC = () => {
                                     key={dur}
                                     type="button"
                                     onClick={() => setDoctorFormData((prev) => ({ ...prev, slot_duration: dur }))}
-                                    className={`h-9 rounded-xl font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${
+                                    className={`h-[38px] rounded-[8px] font-semibold text-[12.5px] flex items-center justify-center transition-all cursor-pointer ${
                                       isSelected
-                                        ? "bg-[#7c3aed] text-white shadow-xs"
-                                        : "border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#161128] text-[#150f26] dark:text-white hover:border-[#7c3aed]"
+                                        ? "bg-[#5144E0] text-white shadow-[0_1px_2px_rgba(81,68,224,0.3)]"
+                                        : "border border-[#E3E8EE] bg-white text-[#0A2540] hover:border-[#5144E0]"
                                     }`}
                                   >
                                     {dur}m
@@ -2880,72 +2820,69 @@ export const HospitalDashboard: React.FC = () => {
                                 );
                               })}
                             </div>
-                            <p className="text-[10.5px] text-[#8b84a6] dark:text-[#7a7299] pt-1">
+                            <p className="text-[11px] text-[#6B7A8C] pt-1.5">
                               Voice AI allocates {doctorFormData.slot_duration} minutes per appointment slot.
                             </p>
                           </div>
                         </div>
                       </div>
 
-                      {/* SECTION 2: Flexible Consultation Shift Schedule Form (Underneath Basic Details) */}
-                      <div className="p-4 sm:p-5 rounded-2xl bg-[#faf8fe] dark:bg-[#16112a] border border-[#e6e0f5] dark:border-[#2b2347] space-y-4 shadow-xs">
-                        {/* Shifts Header with Global Presets */}
-                        <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-[#e6e0f5] dark:border-[#2b2347]">
-                          <div className="flex items-center gap-2">
-                            <div className="p-1.5 rounded-lg bg-purple-100/70 dark:bg-purple-950/70 text-[#7c3aed]">
-                              <Clock className="h-4 w-4" />
+                      {/* SECTION 2 */}
+                      <div className="hva-card space-y-4">
+                        <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-[#EEF2F6]">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-[7px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center">
+                              <Clock className="h-4 w-4" strokeWidth={1.8} />
                             </div>
                             <div>
-                              <h4 className="text-xs font-bold text-[#150f26] dark:text-white leading-tight">
+                              <h4 className="text-[13.5px] font-semibold text-[#0A2540] leading-tight">
                                 Consultation Shift Schedule
                               </h4>
-                              <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+                              <p className="text-[12px] text-[#5B6B7F]">
                                 Select any weekday to customize start and end consultation hours.
                               </p>
                             </div>
                           </div>
 
-                          {/* Presets Toolbar */}
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <button
                               type="button"
                               onClick={() => applyDoctorShiftPreset("all-week")}
-                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-white dark:bg-[#1f1938] border border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] hover:text-[#7c3aed] hover:border-[#7c3aed] transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-[7px] text-[11px] font-medium bg-[#F6F9FC] border border-[#E3E8EE] text-[#425466] hover:text-[#3B30C4] hover:border-[#5144E0] transition-colors cursor-pointer"
                             >
                               All 7 days
                             </button>
                             <button
                               type="button"
                               onClick={() => applyDoctorShiftPreset("mon-sat")}
-                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-white dark:bg-[#1f1938] border border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] hover:text-[#7c3aed] hover:border-[#7c3aed] transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-[7px] text-[11px] font-medium bg-[#F6F9FC] border border-[#E3E8EE] text-[#425466] hover:text-[#3B30C4] hover:border-[#5144E0] transition-colors cursor-pointer"
                             >
                               Mon-Sat (9-6)
                             </button>
                             <button
                               type="button"
                               onClick={() => applyDoctorShiftPreset("weekdays")}
-                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-white dark:bg-[#1f1938] border border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] hover:text-[#7c3aed] hover:border-[#7c3aed] transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-[7px] text-[11px] font-medium bg-[#F6F9FC] border border-[#E3E8EE] text-[#425466] hover:text-[#3B30C4] hover:border-[#5144E0] transition-colors cursor-pointer"
                             >
                               Mon-Fri (9-5)
                             </button>
                             <button
                               type="button"
                               onClick={() => applyDoctorShiftPreset("clear")}
-                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-white dark:bg-[#1f1938] border border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] hover:text-red-500 hover:border-red-400 transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-[7px] text-[11px] font-medium bg-[#F6F9FC] border border-[#E3E8EE] text-[#425466] hover:text-[#B91C1C] hover:border-[#FECACA] transition-colors cursor-pointer"
                             >
                               Clear
                             </button>
                           </div>
                         </div>
 
-                        {/* Weekday Switcher Strip (Mon to Sun - 7 Columns) */}
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px] font-bold text-[#8b84a6] dark:text-[#7a7299]">
-                            <span>SELECT WEEKDAY TO CONFIGURE:</span>
-                            <span className="text-[#7c3aed] dark:text-purple-300 font-semibold">{totalDoctorWeeklyHours}</span>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-[#6B7A8C]">
+                            <span>SELECT WEEKDAY TO CONFIGURE</span>
+                            <span className="text-[#3B30C4]">{totalDoctorWeeklyHours}</span>
                           </div>
 
-                          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                          <div className="grid grid-cols-7 gap-1.5">
                             {WEEKDAYS.map((day) => {
                               const avail = doctorFormData.availabilities.find(
                                 (a) => a.day_of_week === day.index
@@ -2962,22 +2899,22 @@ export const HospitalDashboard: React.FC = () => {
                                   type="button"
                                   onClick={() => setSelectedModalDayIndex(day.index)}
                                   title={`Select ${day.label} to configure shift`}
-                                  className={`py-2 px-1 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center select-none shadow-xs ${
+                                  className={`py-2 px-1 rounded-[8px] text-center transition-all cursor-pointer flex flex-col items-center justify-center select-none ${
                                     isSelected
-                                      ? "ring-2 ring-[#7c3aed] bg-[#6d28d9] text-white shadow-md"
+                                      ? "bg-[#5144E0] text-white shadow-[0_1px_2px_rgba(81,68,224,0.35)]"
                                       : isActive
-                                      ? "bg-purple-100/70 dark:bg-purple-950/40 border border-purple-300 dark:border-purple-800 text-[#150f26] dark:text-white hover:border-[#6d28d9]"
-                                      : "bg-white dark:bg-[#161226] border border-[#e6e0f5] dark:border-[#2b2347] text-[#8b84a6] dark:text-[#7a7299] hover:border-[#6d28d9]"
+                                      ? "bg-[#EEF0FF] border border-[#D4D0FA] text-[#3B30C4] hover:border-[#5144E0]"
+                                      : "bg-white border border-[#E3E8EE] text-[#6B7A8C] hover:border-[#5144E0]"
                                   }`}
                                 >
-                                  <span className="font-bold text-[11px] leading-tight">{day.label}</span>
+                                  <span className="font-semibold text-[11.5px] leading-tight">{day.label}</span>
                                   <span
-                                    className={`text-[9px] font-medium leading-tight mt-0.5 ${
+                                    className={`text-[9.5px] font-medium leading-tight mt-0.5 ${
                                       isSelected
-                                        ? "text-purple-100 font-bold"
+                                        ? "text-[#E0E7FF]"
                                         : isActive
-                                        ? "text-[#7c3aed] dark:text-purple-300 font-semibold"
-                                        : "text-[#8b84a6] dark:text-[#7a7299]"
+                                        ? "text-[#3B30C4]"
+                                        : "text-[#6B7A8C]"
                                     }`}
                                   >
                                     {timeText}
@@ -2988,7 +2925,6 @@ export const HospitalDashboard: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* In-Depth Custom Shift Editor for Selected Day */}
                         {(() => {
                           const currentDay = WEEKDAYS.find((d) => d.index === selectedModalDayIndex) || WEEKDAYS[0];
                           const currentAvail = doctorFormData.availabilities.find(
@@ -3001,19 +2937,13 @@ export const HospitalDashboard: React.FC = () => {
                           };
 
                           return (
-                            <div className="p-3.5 rounded-xl bg-white dark:bg-[#1a1435] border border-purple-200 dark:border-purple-900/60 shadow-xs space-y-3">
+                            <div className="p-3.5 rounded-[10px] bg-[#F6F9FC] border border-[#E3E8EE] space-y-3">
                               <div className="flex items-center justify-between flex-wrap gap-2">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-bold text-xs text-[#150f26] dark:text-white">
+                                  <span className="font-semibold text-[13px] text-[#0A2540]">
                                     {DAYS_OF_WEEK[currentDay.index]} Shift:
                                   </span>
-                                  <span
-                                    className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                                      currentAvail.is_active
-                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                                    }`}
-                                  >
+                                  <span className={currentAvail.is_active ? "hva-tag" : "hva-tag hva-tag-n"}>
                                     {currentAvail.is_active ? "Active on Duty" : "Off Duty"}
                                   </span>
                                 </div>
@@ -3022,10 +2952,10 @@ export const HospitalDashboard: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => handleToggleDoctorModalDay(selectedModalDayIndex)}
-                                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`px-3 py-1 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer ${
                                       currentAvail.is_active
-                                        ? "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-                                        : "bg-[#7c3aed] text-white hover:bg-[#6d28d9] shadow-xs"
+                                        ? "bg-[#FEE2E2] text-[#991B1B] border border-[#FECACA] hover:bg-[#FECACA]"
+                                        : "bg-[#5144E0] text-white hover:bg-[#4338CA]"
                                     }`}
                                   >
                                     {currentAvail.is_active ? "Set as Off Duty" : "Enable Shift"}
@@ -3034,7 +2964,7 @@ export const HospitalDashboard: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => handleCopyDayToAllDays(selectedModalDayIndex)}
-                                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[#f3f0fb] dark:bg-[#251b47] hover:bg-purple-100 text-[#7c3aed] dark:text-purple-300 border border-[#e6e0f5] dark:border-[#2b2347] transition-all cursor-pointer"
+                                      className="px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium bg-white hover:bg-[#EEF0FF] text-[#3B30C4] border border-[#E3E8EE] transition-all cursor-pointer"
                                       title="Copy these hours to all active days"
                                     >
                                       Copy to All Days
@@ -3044,82 +2974,80 @@ export const HospitalDashboard: React.FC = () => {
                               </div>
 
                               {currentAvail.is_active ? (
-                                <div className="space-y-2.5 pt-1 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-                                  {/* Preset Buttons for this Day */}
+                                <div className="space-y-2.5 pt-2 border-t border-[#E3E8EE]">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-[10px] font-bold text-[#8b84a6] dark:text-[#7a7299] mr-1">
+                                    <span className="text-[11px] font-semibold text-[#6B7A8C] mr-1">
                                       Presets:
                                     </span>
                                     <button
                                       type="button"
                                       onClick={() => handleApplyDayPreset(selectedModalDayIndex, "morning")}
-                                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#7c3aed] hover:text-[#7c3aed] cursor-pointer"
+                                      className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-white border border-[#E3E8EE] hover:border-[#5144E0] hover:text-[#3B30C4] cursor-pointer"
                                     >
                                       Morning (09:00 - 13:00)
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleApplyDayPreset(selectedModalDayIndex, "afternoon")}
-                                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#7c3aed] hover:text-[#7c3aed] cursor-pointer"
+                                      className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-white border border-[#E3E8EE] hover:border-[#5144E0] hover:text-[#3B30C4] cursor-pointer"
                                     >
                                       Afternoon (13:00 - 17:00)
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleApplyDayPreset(selectedModalDayIndex, "evening")}
-                                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#7c3aed] hover:text-[#7c3aed] cursor-pointer"
+                                      className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-white border border-[#E3E8EE] hover:border-[#5144E0] hover:text-[#3B30C4] cursor-pointer"
                                     >
                                       Evening (17:00 - 21:00)
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleApplyDayPreset(selectedModalDayIndex, "fullday")}
-                                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#7c3aed] hover:text-[#7c3aed] cursor-pointer"
+                                      className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-white border border-[#E3E8EE] hover:border-[#5144E0] hover:text-[#3B30C4] cursor-pointer"
                                     >
                                       Full Day (09:00 - 18:00)
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleApplyDayPreset(selectedModalDayIndex, "night")}
-                                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#7c3aed] hover:text-[#7c3aed] cursor-pointer"
+                                      className="px-2 py-0.5 rounded-[6px] text-[11px] font-medium bg-white border border-[#E3E8EE] hover:border-[#5144E0] hover:text-[#3B30C4] cursor-pointer"
                                     >
                                       Night (20:00 - 08:00)
                                     </button>
                                   </div>
 
-                                  {/* Exact Time Pickers */}
-                                  <div className="flex items-center gap-3 flex-wrap bg-[#faf8fe] dark:bg-[#120e1f] p-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347]">
+                                  <div className="flex items-center gap-3 flex-wrap bg-white p-2.5 rounded-[8px] border border-[#E3E8EE]">
                                     <div className="flex items-center gap-2">
-                                      <span className="text-xs font-semibold text-[#150f26] dark:text-white">Start time:</span>
+                                      <span className="text-[12px] font-medium text-[#425466]">Start time:</span>
                                       <input
                                         type="time"
                                         value={currentAvail.start_time}
                                         onChange={(e) =>
                                           handleSetDayTimes(selectedModalDayIndex, e.target.value, currentAvail.end_time)
                                         }
-                                        className="h-8 px-2.5 rounded-lg border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1a1435] text-xs font-mono font-bold text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                                        className="h-8 px-2.5 rounded-[6px] border border-[#D5DCE5] bg-white text-[12px] font-mono font-semibold text-[#0A2540] focus:outline-none focus:border-[#5144E0]"
                                       />
                                     </div>
 
                                     <div className="flex items-center gap-2">
-                                      <span className="text-xs font-semibold text-[#150f26] dark:text-white">End time:</span>
+                                      <span className="text-[12px] font-medium text-[#425466]">End time:</span>
                                       <input
                                         type="time"
                                         value={currentAvail.end_time}
                                         onChange={(e) =>
                                           handleSetDayTimes(selectedModalDayIndex, currentAvail.start_time, e.target.value)
                                         }
-                                        className="h-8 px-2.5 rounded-lg border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1a1435] text-xs font-mono font-bold text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                                        className="h-8 px-2.5 rounded-[6px] border border-[#D5DCE5] bg-white text-[12px] font-mono font-semibold text-[#0A2540] focus:outline-none focus:border-[#5144E0]"
                                       />
                                     </div>
 
-                                    <span className="text-xs font-bold text-[#7c3aed] dark:text-purple-300 ml-auto">
+                                    <span className="text-[12px] font-semibold text-[#3B30C4] ml-auto">
                                       {formatShortRange(currentAvail.start_time, currentAvail.end_time, true)}
                                     </span>
                                   </div>
                                 </div>
                               ) : (
-                                <div className="text-xs text-[#625b7e] dark:text-[#a29bc2] italic py-1">
+                                <div className="text-[12px] text-[#5B6B7F] py-1">
                                   {DAYS_OF_WEEK[currentDay.index]} is marked as Off Duty. Click "Enable Shift" above to assign consultation hours for {DAYS_OF_WEEK[currentDay.index]}.
                                 </div>
                               )}
@@ -3129,19 +3057,18 @@ export const HospitalDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* RIGHT COLUMN: Section 3 (Duty & Leave Calendar Preview - November 2026) */}
-                    <div className="lg:col-span-5 space-y-4 p-4 sm:p-5 rounded-2xl bg-[#faf8fe] dark:bg-[#16112a] border border-[#e6e0f5] dark:border-[#2b2347] shadow-xs">
-                      {/* Calendar Header */}
-                      <div className="flex items-center justify-between pb-2 border-b border-[#e6e0f5] dark:border-[#2b2347]">
-                        <div className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-lg bg-purple-100/70 dark:bg-purple-950/70 text-[#7c3aed]">
-                            <Calendar className="h-4 w-4" />
+                    {/* RIGHT COLUMN: Duty & Leave Calendar Preview */}
+                    <div className="lg:col-span-5 hva-card space-y-4">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-[#EEF2F6]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-[7px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center">
+                            <Calendar className="h-4 w-4" strokeWidth={1.8} />
                           </div>
                           <div>
-                            <h4 className="text-xs font-bold text-[#150f26] dark:text-white leading-tight">
-                              Duty & Leave Calendar (Nov 2026)
+                            <h4 className="text-[13.5px] font-semibold text-[#0A2540] leading-tight">
+                              Duty &amp; Leave Calendar ({currentMonthLabel})
                             </h4>
-                            <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+                            <p className="text-[12px] text-[#5B6B7F]">
                               Tap any calendar date below to toggle doctor leave.
                             </p>
                           </div>
@@ -3151,28 +3078,25 @@ export const HospitalDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setDoctorModalLeaves([])}
-                            className="text-[10.5px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                            className="text-[11.5px] font-semibold text-[#B91C1C] hover:underline cursor-pointer"
                           >
                             Clear leaves
                           </button>
                         )}
                       </div>
 
-                      {/* Compact Month Calendar Grid (7 columns: Mon to Sun) */}
                       <div className="space-y-1">
-                        <div className="grid grid-cols-7 gap-1 text-center font-bold text-[10px] text-[#8b84a6] dark:text-[#7a7299] uppercase pb-1">
+                        <div className="grid grid-cols-7 gap-1 text-center font-semibold text-[10.5px] text-[#6B7A8C] uppercase pb-1">
                           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
                             <div key={d}>{d}</div>
                           ))}
                         </div>
 
                         <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                          {/* Spacers for days before Nov 1st */}
                           {Array.from({ length: startOffset }).map((_, i) => (
                             <div key={`modal-spacer-${i}`} className="min-h-[46px]" />
                           ))}
 
-                          {/* Days 1 through totalDaysInMonth */}
                           {Array.from({ length: totalDaysInMonth }, (_, i) => i + 1).map((dayNum) => {
                             const dayOfWeek = (startOffset + dayNum - 1) % 7;
                             const avail = doctorFormData.availabilities.find(
@@ -3197,36 +3121,36 @@ export const HospitalDashboard: React.FC = () => {
                                     ? `Day ${dayNum}: Shift ${timeText} (Click to mark leave)`
                                     : `Day ${dayNum}: Off duty`
                                 }
-                                className={`relative rounded-xl p-1.5 flex flex-col justify-between min-h-[48px] transition-all cursor-pointer select-none text-left ${
+                                className={`relative rounded-[8px] p-1.5 flex flex-col justify-between min-h-[48px] transition-all cursor-pointer select-none text-left ${
                                   isLeave
-                                    ? "bg-amber-100 dark:bg-amber-950/70 border-2 border-amber-500 shadow-xs"
+                                    ? "bg-[#FFF3E0] border border-[#F59E0B]"
                                     : isRegularActive
-                                    ? "bg-white dark:bg-[#1a1435] border border-[#e2daf5] dark:border-[#2e2350] hover:border-[#7c3aed]"
-                                    : "calendar-off-striped border border-[#e6e0f5] dark:border-[#2b2347]"
+                                    ? "bg-white border border-[#E3E8EE] hover:border-[#5144E0]"
+                                    : "calendar-off-striped border border-[#E3E8EE]"
                                 } ${
                                   isToday
-                                    ? "ring-2 ring-[#150f26] dark:ring-white shadow-xs"
+                                    ? "ring-2 ring-[#5144E0]"
                                     : ""
                                 }`}
                               >
                                 <span
-                                  className={`font-bold text-[11px] leading-none ${
+                                  className={`font-semibold text-[11px] leading-none ${
                                     isLeave
-                                      ? "text-amber-950 dark:text-amber-100 font-extrabold"
+                                      ? "text-[#9A5200]"
                                       : isRegularActive
-                                      ? "text-[#150f26] dark:text-white"
-                                      : "text-[#625b7e] dark:text-[#a29bc2]"
+                                      ? "text-[#0A2540]"
+                                      : "text-[#6B7A8C]"
                                   }`}
                                 >
                                   {dayNum}
                                 </span>
                                 <span
-                                  className={`text-[8.5px] font-semibold leading-none mt-1 ${
+                                  className={`text-[9px] font-medium leading-none mt-1 ${
                                     isLeave
-                                      ? "text-amber-800 dark:text-amber-300 font-bold"
+                                      ? "text-[#9A5200] font-semibold"
                                       : isRegularActive
-                                      ? "text-[#7c3aed] dark:text-purple-300 font-medium"
-                                      : "text-[#8b84a6] dark:text-[#7a7299]"
+                                      ? "text-[#3B30C4]"
+                                      : "text-[#6B7A8C]"
                                   }`}
                                 >
                                   {isLeave ? "Leave" : timeText}
@@ -3237,11 +3161,10 @@ export const HospitalDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Active Leaves Chip List */}
-                      <div className="pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347] space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-[#8b84a6] dark:text-[#7a7299]">
-                          <span>SCHEDULED LEAVES:</span>
-                          <span className="text-amber-700 dark:text-amber-400 font-semibold">{doctorModalLeaves.length} day{doctorModalLeaves.length === 1 ? "" : "s"}</span>
+                      <div className="pt-2.5 border-t border-[#EEF2F6] space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#6B7A8C]">
+                          <span>SCHEDULED LEAVES</span>
+                          <span className="text-[#9A5200]">{doctorModalLeaves.length} day{doctorModalLeaves.length === 1 ? "" : "s"}</span>
                         </div>
 
                         {doctorModalLeaves.length > 0 ? (
@@ -3252,16 +3175,16 @@ export const HospitalDashboard: React.FC = () => {
                               .map((leaveDay) => (
                                 <span
                                   key={leaveDay}
-                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 border border-amber-300 dark:border-amber-800 shadow-2xs"
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF3E0] text-[#9A5200]"
                                 >
-                                  <span>Nov {leaveDay}</span>
+                                  <span>{currentMonthLabel.slice(0, 3)} {leaveDay}</span>
                                   <button
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleToggleDoctorModalLeave(leaveDay);
                                     }}
-                                    className="hover:text-red-600 cursor-pointer ml-1 text-xs font-bold leading-none"
+                                    className="hover:text-[#B91C1C] cursor-pointer ml-1 text-xs font-bold leading-none"
                                     title="Remove leave"
                                   >
                                     ×
@@ -3270,31 +3193,30 @@ export const HospitalDashboard: React.FC = () => {
                               ))}
                           </div>
                         ) : (
-                          <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2] italic">
+                          <p className="text-[12px] text-[#5B6B7F]">
                             No one-off leaves scheduled. Doctor will be on duty on all active weekdays.
                           </p>
                         )}
                       </div>
 
-                      {/* Calendar Summary Bar */}
-                      <div className="px-3 py-2.5 rounded-xl bg-white dark:bg-[#1a1435] border border-[#e6e0f5] dark:border-[#2b2347] flex items-center justify-between text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+                      <div className="px-3 py-2 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] flex items-center justify-between text-[11.5px] text-[#5B6B7F]">
                         <div className="flex items-center gap-3">
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-[#6d28d9]" />
+                            <span className="w-2 h-2 rounded-full bg-[#5144E0]" />
                             <span>Shift</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-xs calendar-off-striped border border-[#e6e0f5] dark:border-[#2b2347]" />
+                            <span className="w-2.5 h-2.5 rounded-[3px] calendar-off-striped border border-[#E3E8EE]" />
                             <span>Off</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-xs bg-amber-100 border border-amber-400" />
+                            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#FFF3E0] border border-[#F59E0B]" />
                             <span>Leave</span>
                           </div>
                         </div>
 
                         <div>
-                          <strong className="text-[#150f26] dark:text-white">
+                          <strong className="text-[#0A2540]">
                             {doctorModalActiveDaysCount} of 7 days
                           </strong>{" "}
                           active ({doctorModalOpenDaysCount} open days)
@@ -3304,38 +3226,36 @@ export const HospitalDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* ========================================================
-                    STICKY FOOTER ACTION BAR (Non-scrolling, permanently visible)
-                    ======================================================== */}
-                <div className="shrink-0 px-6 py-4 border-t border-[#e6e0f5] dark:border-[#2b2347] bg-[#faf8fe] dark:bg-[#16112a] flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                    <span className="font-bold text-[#150f26] dark:text-white">
+                {/* STICKY FOOTER */}
+                <div className="shrink-0 px-6 py-3.5 border-t border-[#E3E8EE] bg-white flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[12.5px] text-[#5B6B7F]">
+                    <span className="font-semibold text-[#0A2540]">
                       {doctorModalActiveDaysCount} active days
                     </span>
-                    <span>•</span>
+                    <span>·</span>
                     <span>{totalDoctorWeeklyHours}</span>
                     {doctorModalLeaves.length > 0 && (
                       <>
-                        <span>•</span>
-                        <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                        <span>·</span>
+                        <span className="text-[#9A5200] font-semibold">
                           {doctorModalLeaves.length} leave{doctorModalLeaves.length > 1 ? "s" : ""}
                         </span>
                       </>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => setShowDoctorModal(false)}
-                      className="px-5 py-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1a1435] text-xs font-semibold text-[#150f26] dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="hva-btn hva-btn-ghost"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={isSavingDoctor}
-                      className="px-5 py-2.5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#7c3aed] hover:bg-[#6d28d9] text-white font-semibold text-xs shadow-md shadow-purple-600/30 hover:brightness-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                      className="hva-btn"
                     >
                       {isSavingDoctor ? (
                         <>
@@ -3362,37 +3282,37 @@ export const HospitalDashboard: React.FC = () => {
           ========================================================================= */}
       {doctorToDelete &&
         createPortal(
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-md rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative space-y-4">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0A2540]/45 backdrop-blur-[3px]">
+            <div className="w-full max-w-md rounded-[14px] bg-white border border-[#E3E8EE] p-6 shadow-2xl relative space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/70 text-red-500 grid place-items-center shrink-0">
+                <div className="w-10 h-10 rounded-[10px] bg-[#FEE2E2] text-[#B91C1C] grid place-items-center shrink-0">
                   <Trash2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+                  <h3 className="text-[15px] font-bold text-[#0A2540]">
                     Remove Doctor from Roster?
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-[12.5px] text-[#5B6B7F]">
                     This will remove the doctor and their weekly shift availability from {tenant?.name || "the hospital"}.
                   </p>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs space-y-1">
-                <div className="font-semibold text-[#150f26] dark:text-white">
+              <div className="p-3.5 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] text-[13px] space-y-1">
+                <div className="font-semibold text-[#0A2540]">
                   {doctorToDelete.name}
                 </div>
-                <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+                <div className="text-[12px] text-[#5B6B7F]">
                   Action cannot be undone once confirmed.
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#EEF2F6]">
                 <button
                   type="button"
                   onClick={() => setDoctorToDelete(null)}
                   disabled={isDeletingDoctor}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white cursor-pointer"
+                  className="hva-btn hva-btn-ghost"
                 >
                   Cancel
                 </button>
@@ -3400,7 +3320,7 @@ export const HospitalDashboard: React.FC = () => {
                   type="button"
                   onClick={handleConfirmDeleteDoctor}
                   disabled={isDeletingDoctor}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-md shadow-red-600/30 disabled:opacity-50 transition-colors cursor-pointer"
+                  className="hva-btn !bg-[#DC2626] hover:!bg-[#B91C1C]"
                 >
                   {isDeletingDoctor && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>{isDeletingDoctor ? "Removing..." : "Yes, Remove Doctor"}</span>
@@ -3419,22 +3339,22 @@ export const HospitalDashboard: React.FC = () => {
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150"
+            className="fixed inset-0 z-[100] bg-[#0A2540]/45 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowShiftModal(false);
             }}
           >
-            <div className="w-full max-w-md bg-white dark:bg-[#120e1f] rounded-2xl sm:rounded-3xl shadow-2xl border border-[#e6e0f5] dark:border-[#2b2347] p-6 sm:p-7 space-y-5 animate-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between pb-3 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="w-full max-w-md bg-white rounded-[14px] shadow-2xl border border-[#E3E8EE] p-6 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F6]">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-purple-100/70 dark:bg-purple-950/70 text-[#7c3aed]">
-                    <Clock className="w-5 h-5" />
+                  <div className="w-8 h-8 rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center">
+                    <Clock className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-['Bricolage_Grotesque',sans-serif] font-bold text-lg text-[#150f26] dark:text-white">
-                      Shift Hours & Presets
+                    <h3 className="font-bold text-[15px] text-[#0A2540]">
+                      Shift Hours &amp; Presets
                     </h3>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                    <p className="text-[12px] text-[#5B6B7F]">
                       Update operating shift hours or apply standard clinic schedules
                     </p>
                   </div>
@@ -3442,17 +3362,14 @@ export const HospitalDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowShiftModal(false)}
-                  className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition-colors"
+                  className="p-1.5 rounded-[8px] hover:bg-[#F6F9FC] text-[#6B7A8C] hover:text-[#0A2540] transition-colors cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Quick Presets */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-[#150f26] dark:text-white block">
-                  Quick Presets
-                </label>
+                <label className="hva-lbl">Quick Presets</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -3460,10 +3377,10 @@ export const HospitalDashboard: React.FC = () => {
                       applyStandardPreset();
                       setShowShiftModal(false);
                     }}
-                    className="p-2.5 rounded-xl text-xs font-semibold text-left bg-[#f8f6fc] dark:bg-[#1a1530] hover:bg-purple-100/60 dark:hover:bg-purple-950/60 border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white transition-all cursor-pointer"
+                    className="p-2.5 rounded-[8px] text-[12.5px] font-medium text-left bg-[#F6F9FC] hover:bg-[#EEF0FF] border border-[#E3E8EE] hover:border-[#5144E0] text-[#0A2540] transition-all cursor-pointer"
                   >
-                    <div className="font-bold text-[#7c3aed]">Standard</div>
-                    <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">Mon-Sat (9a-8p), Sun Off</div>
+                    <div className="font-semibold text-[#3B30C4]">Standard</div>
+                    <div className="text-[11px] text-[#5B6B7F]">Mon-Sat (9a-8p), Sun Off</div>
                   </button>
                   <button
                     type="button"
@@ -3471,10 +3388,10 @@ export const HospitalDashboard: React.FC = () => {
                       applyWeekdaysPreset();
                       setShowShiftModal(false);
                     }}
-                    className="p-2.5 rounded-xl text-xs font-semibold text-left bg-[#f8f6fc] dark:bg-[#1a1530] hover:bg-purple-100/60 dark:hover:bg-purple-950/60 border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white transition-all cursor-pointer"
+                    className="p-2.5 rounded-[8px] text-[12.5px] font-medium text-left bg-[#F6F9FC] hover:bg-[#EEF0FF] border border-[#E3E8EE] hover:border-[#5144E0] text-[#0A2540] transition-all cursor-pointer"
                   >
-                    <div className="font-bold text-[#7c3aed]">Office Hours</div>
-                    <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">Mon-Fri (9a-5p), Wknd Off</div>
+                    <div className="font-semibold text-[#3B30C4]">Office Hours</div>
+                    <div className="text-[11px] text-[#5B6B7F]">Mon-Fri (9a-5p), Wknd Off</div>
                   </button>
                   <button
                     type="button"
@@ -3482,10 +3399,10 @@ export const HospitalDashboard: React.FC = () => {
                       applyAllWeekPreset();
                       setShowShiftModal(false);
                     }}
-                    className="p-2.5 rounded-xl text-xs font-semibold text-left bg-[#f8f6fc] dark:bg-[#1a1530] hover:bg-purple-100/60 dark:hover:bg-purple-950/60 border border-[#e6e0f5] dark:border-[#2b2347] text-[#150f26] dark:text-white transition-all cursor-pointer"
+                    className="p-2.5 rounded-[8px] text-[12.5px] font-medium text-left bg-[#F6F9FC] hover:bg-[#EEF0FF] border border-[#E3E8EE] hover:border-[#5144E0] text-[#0A2540] transition-all cursor-pointer"
                   >
-                    <div className="font-bold text-[#7c3aed]">All 7 Days</div>
-                    <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">Daily 9am-8pm</div>
+                    <div className="font-semibold text-[#3B30C4]">All 7 Days</div>
+                    <div className="text-[11px] text-[#5B6B7F]">Daily 9am-8pm</div>
                   </button>
                   <button
                     type="button"
@@ -3493,58 +3410,54 @@ export const HospitalDashboard: React.FC = () => {
                       applyClearAllPreset();
                       setShowShiftModal(false);
                     }}
-                    className="p-2.5 rounded-xl text-xs font-semibold text-left bg-[#f8f6fc] dark:bg-[#1a1530] hover:bg-red-50 dark:hover:bg-red-950/30 border border-[#e6e0f5] dark:border-[#2b2347] text-red-600 transition-all cursor-pointer"
+                    className="p-2.5 rounded-[8px] text-[12.5px] font-medium text-left bg-[#F6F9FC] hover:bg-[#FEE2E2] border border-[#E3E8EE] hover:border-[#FECACA] text-[#B91C1C] transition-all cursor-pointer"
                   >
-                    <div className="font-bold">Clear All</div>
-                    <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">Mark all days off duty</div>
+                    <div className="font-semibold">Clear All</div>
+                    <div className="text-[11px] text-[#5B6B7F]">Mark all days off duty</div>
                   </button>
                 </div>
               </div>
 
-              {/* Custom Hours */}
-              <div className="space-y-3 pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347]">
-                <label className="text-xs font-semibold text-[#150f26] dark:text-white block">
-                  Custom Shift Hours (applies to active days)
-                </label>
+              <div className="space-y-3 pt-2 border-t border-[#EEF2F6]">
+                <label className="hva-lbl">Custom Shift Hours (applies to active days)</label>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-medium text-[#625b7e] dark:text-[#a29bc2] block mb-1">
+                    <label className="text-[11.5px] font-medium text-[#5B6B7F] block mb-1">
                       Opening Time
                     </label>
                     <input
                       type="time"
                       value={customShiftOpen}
                       onChange={(e) => setCustomShiftOpen(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1a1530] text-sm font-mono text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="hva-in font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-[#625b7e] dark:text-[#a29bc2] block mb-1">
+                    <label className="text-[11.5px] font-medium text-[#5B6B7F] block mb-1">
                       Closing Time
                     </label>
                     <input
                       type="time"
                       value={customShiftClose}
                       onChange={(e) => setCustomShiftClose(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-white dark:bg-[#1a1530] text-sm font-mono text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="hva-in font-mono"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#EEF2F6]">
                 <button
                   type="button"
                   onClick={() => setShowShiftModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[#625b7e] dark:text-[#a29bc2] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="hva-btn hva-btn-ghost"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => applyCustomShift(customShiftOpen, customShiftClose)}
-                  className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#6d28d9] to-[#9333ea] hover:opacity-95 shadow-md shadow-purple-600/20 transition-all cursor-pointer"
+                  className="hva-btn"
                 >
                   Apply Hours
                 </button>
@@ -3555,11 +3468,75 @@ export const HospitalDashboard: React.FC = () => {
         )}
 
       {/* =========================================================================
-          TOAST NOTIFICATION (Exact styling from Hospital_Voice_Agent.html)
+          QUICK JUMP COMMAND PALETTE (⌘K)
+          ========================================================================= */}
+      {isQuickJumpOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[110] bg-[#0A2540]/35 backdrop-blur-[2px] flex items-start justify-center pt-[14vh] p-4"
+            onClick={() => setIsQuickJumpOpen(false)}
+          >
+            <div
+              className="w-full max-w-[460px] rounded-[12px] bg-white border border-[#E3E8EE] shadow-[0_20px_50px_-12px_rgba(10,37,64,0.28)] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5 px-3.5 h-[44px] border-b border-[#E3E8EE]">
+                <Search className="h-4 w-4 text-[#6B7A8C]" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={quickJumpQuery}
+                  onChange={(e) => setQuickJumpQuery(e.target.value)}
+                  placeholder="Jump to section or view..."
+                  className="flex-1 text-[13.5px] text-[#0A2540] placeholder-[#6B7A8C] focus:outline-none bg-transparent"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsQuickJumpOpen(false)}
+                  className="text-[11px] px-1.5 py-0.5 rounded border border-[#E3E8EE] text-[#6B7A8C]"
+                >
+                  ESC
+                </button>
+              </div>
+              <div className="max-h-[300px] overflow-y-auto p-1.5">
+                {NAV_GROUPS.flatMap((g) => g.items)
+                  .filter(
+                    (item) =>
+                      !quickJumpQuery.trim() ||
+                      item.label.toLowerCase().includes(quickJumpQuery.trim().toLowerCase()) ||
+                      TAB_TITLES[item.id].toLowerCase().includes(quickJumpQuery.trim().toLowerCase())
+                  )
+                  .map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        handleTabChange(item.id);
+                        setIsQuickJumpOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-[13px] font-medium text-[#0A2540] hover:bg-[#EEF0FF] hover:text-[#3B30C4] transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {renderNavIcon(item.id)}
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="text-[11.5px] text-[#6B7A8C]">{TAB_TITLES[item.id]}</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* =========================================================================
+          TOAST NOTIFICATION
           ========================================================================= */}
       {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#150f26] dark:bg-white text-white dark:text-[#150f26] px-5 py-2.5 rounded-2xl font-semibold shadow-2xl text-xs sm:text-sm z-50 flex items-center gap-2 animate-bounce">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 dark:text-emerald-600" />
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#0A2540] text-white px-4 py-2.5 rounded-[10px] font-medium shadow-xl text-[13px] z-50 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-[#10B981] shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}

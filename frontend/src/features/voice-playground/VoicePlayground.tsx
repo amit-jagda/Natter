@@ -12,7 +12,6 @@ import {
   Zap,
   RotateCcw,
   AlertCircle,
-  CheckCircle2,
   Send,
   Loader2,
   Languages,
@@ -1063,15 +1062,15 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
   const headerButtonsContent = (
     <div className="flex items-center gap-2 flex-wrap">
       {/* Language Toggle: Auto-Mirror First & Default */}
-      <div className="inline-flex p-1 rounded-2xl bg-[#f3f0fb] dark:bg-[#1a1530] border border-[#e6e0f5] dark:border-[#2b2347] text-xs">
+      <div className="inline-flex p-1 rounded-[10px] bg-white border border-[#E3E8EE] text-[12px]">
         <button
           type="button"
           disabled={callStatus === "connected"}
           onClick={() => setLanguage("auto")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-[7px] font-semibold transition-colors cursor-pointer ${
             language === "auto"
-              ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white shadow-sm"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-[#5144E0] text-white"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           } disabled:opacity-50`}
         >
           <Sparkles className="h-3.5 w-3.5" />
@@ -1081,10 +1080,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
           type="button"
           disabled={callStatus === "connected"}
           onClick={() => setLanguage("en")}
-          className={`px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+          className={`px-3 py-1 rounded-[7px] font-semibold transition-colors cursor-pointer ${
             language === "en"
-              ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white shadow-sm"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-[#5144E0] text-white"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           } disabled:opacity-50`}
         >
           English
@@ -1093,10 +1092,10 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
           type="button"
           disabled={callStatus === "connected"}
           onClick={() => setLanguage("hi")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-[7px] font-semibold transition-colors cursor-pointer ${
             language === "hi"
-              ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white shadow-sm"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-[#5144E0] text-white"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           } disabled:opacity-50`}
         >
           <Languages className="h-3.5 w-3.5" />
@@ -1106,14 +1105,14 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
           type="button"
           disabled={callStatus === "connected"}
           onClick={() => setLanguage("gu")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-[7px] font-semibold transition-colors cursor-pointer ${
             language === "gu"
-              ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white shadow-sm"
-              : "text-[#625b7e] dark:text-[#a29bc2] hover:text-[#150f26]"
+              ? "bg-[#5144E0] text-white"
+              : "text-[#5B6B7F] hover:text-[#0A2540]"
           } disabled:opacity-50`}
         >
           <Languages className="h-3.5 w-3.5" />
-          <span>ગુજરાતી (Gujarati)</span>
+          <span>ગુજરાતી</span>
         </button>
       </div>
 
@@ -1122,7 +1121,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f8f6fd] dark:bg-[#1a1530] hover:bg-purple-50 dark:hover:bg-[#241d3d] text-xs font-bold text-[#150f26] dark:text-white transition-all cursor-pointer"
+          className="hva-btn hva-btn-ghost"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Voice AI Studio</span>
@@ -1133,16 +1132,16 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
       <button
         type="button"
         onClick={handleReset}
-        className="p-2.5 rounded-2xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530] text-[#625b7e] hover:text-[#150f26] dark:text-[#a29bc2] dark:hover:text-white transition-colors cursor-pointer"
+        className="hva-btn hva-btn-ghost !px-2.5"
         title="Reset Context and Clear Session"
       >
-        <RotateCcw className="h-4 w-4" />
+        <RotateCcw className="h-3.5 w-3.5" />
       </button>
     </div>
   );
 
   return (
-    <div className="w-full space-y-6 font-['Figtree',system-ui,sans-serif]">
+    <div className="w-full space-y-4 font-sans">
       {/* Header Actions Portaled to Main Page Header */}
       {headerActionsTarget ? (
         createPortal(headerButtonsContent, headerActionsTarget)
@@ -1152,15 +1151,15 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
 
       {/* Error Notice */}
       {callError && (
-        <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-[10px] bg-[#FEE2E2] border border-[#FECACA] text-[12.5px] text-[#991B1B] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{callError}</span>
           </div>
           <button
             type="button"
             onClick={() => setCallError(null)}
-            className="text-xs font-bold underline cursor-pointer"
+            className="text-[12px] font-semibold underline cursor-pointer"
           >
             Dismiss
           </button>
@@ -1168,25 +1167,20 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
       )}
 
       {/* =========================================================================
-          CENTER STAGE: PHONE CALL SIMULATOR (STABLE, ZERO-JERK, INSTANT BARGE-IN)
+          CENTER STAGE: PHONE CALL SIMULATOR
           ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Column: Stable Call Stage & Core Buttons (7 Cols) */}
-        <div className="lg:col-span-7 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_12px_36px_-12px_rgba(21,15,38,0.08)] min-h-[460px]">
-          {/* Stage Top Bar: Status Badge, Timer & Interruption Count (Fixed Heights, No Layout Shifts) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-[14px] items-stretch">
+        {/* Left Column: Call Stage */}
+        <div className="lg:col-span-7 hva-card flex flex-col justify-between min-h-[460px]">
           <div className="flex items-center justify-between gap-3 h-8">
-            {/* Status Badge */}
             <div className="flex items-center">
               {callStatus === "idle" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  <span>Ready to Call</span>
-                </span>
+                <span className="hva-tag hva-tag-n">Ready to Call</span>
               )}
 
               {callStatus === "connecting" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 text-[#7c3aed] dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                  <Loader2 className="h-3 w-3 animate-spin text-[#7c3aed]" />
+                <span className="hva-tag hva-tag-v">
+                  <Loader2 className="h-3 w-3 animate-spin" />
                   <span>Connecting Line...</span>
                 </span>
               )}
@@ -1194,7 +1188,7 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
               {callStatus === "connected" && (
                 <>
                   {isMuted ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                    <span className="hva-tag hva-tag-w">
                       <MicOff className="h-3.5 w-3.5" />
                       <span>Muted</span>
                     </span>
@@ -1202,40 +1196,33 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
                     <button
                       type="button"
                       onClick={handleUserInterruption}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-[#7c3aed] dark:bg-purple-950/80 dark:text-purple-300 border border-purple-300 dark:border-purple-700 hover:bg-purple-200 dark:hover:bg-purple-900 transition-colors cursor-pointer"
+                      className="hva-tag hva-tag-v hover:opacity-90 cursor-pointer"
                       title="AI is speaking. Speak or click here to interrupt."
                     >
                       <Volume2 className="h-3.5 w-3.5 animate-pulse" />
-                      <span>AI Speaking • Speak or Tap to Interrupt</span>
+                      <span>AI Speaking • Tap to Interrupt</span>
                     </button>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <span>Listening Hands-Free</span>
-                    </span>
+                    <span className="hva-tag">Listening Hands-Free</span>
                   )}
                 </>
               )}
 
               {callStatus === "ended" && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Call Finished</span>
-                </span>
+                <span className="hva-tag hva-tag-n">Call Finished</span>
               )}
             </div>
 
-            {/* Timer & Interruption Badge */}
-            <div className="flex items-center gap-2 text-xs font-mono">
+            <div className="flex items-center gap-2 text-[12px] font-mono">
               {callStatus === "connected" && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#150f26] dark:text-white font-bold border border-slate-200 dark:border-slate-700">
-                  <Clock className="h-3.5 w-3.5 text-[#7c3aed]" />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] bg-[#F6F9FC] text-[#0A2540] font-semibold border border-[#E3E8EE]">
+                  <Clock className="h-3.5 w-3.5 text-[#5144E0]" />
                   <span>{formatDuration(duration)}</span>
                 </div>
               )}
 
               {interruptionCount > 0 && (
-                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 font-semibold border border-purple-200 dark:border-purple-800">
+                <div className="hva-tag hva-tag-v">
                   <Zap className="h-3 w-3" />
                   <span>{interruptionCount} Interrupted</span>
                 </div>
@@ -1243,26 +1230,23 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
             </div>
           </div>
 
-          {/* Stage Center: Classic Fixed-Size Avatar (No Jerk, No Ping, No Scale Transitions) */}
           <div className="my-auto py-6 flex flex-col items-center justify-center text-center space-y-4">
-            {/* Stable Avatar Container */}
-            <div className="relative w-28 h-28 rounded-full flex items-center justify-center shadow-lg transition-colors border-4 border-slate-100 dark:border-slate-800 bg-gradient-to-tr from-[#6d28d9] to-[#9333ea] text-white">
+            <div className="relative w-24 h-24 rounded-full flex items-center justify-center shadow-[0_4px_14px_rgba(81,68,224,0.28)] border-4 border-[#EEF0FF] bg-[#5144E0] text-white">
               {callStatus === "connected" ? (
                 isBotSpeaking ? (
-                  <Volume2 className="h-12 w-12 text-white" />
+                  <Volume2 className="h-10 w-10 text-white" />
                 ) : isMuted ? (
-                  <MicOff className="h-12 w-12 text-amber-200" />
+                  <MicOff className="h-10 w-10 text-[#FDE68A]" />
                 ) : (
-                  <Mic className="h-12 w-12 text-white" />
+                  <Mic className="h-10 w-10 text-white" />
                 )
               ) : (
-                <Phone className="h-12 w-12 text-white" />
+                <Phone className="h-10 w-10 text-white" />
               )}
             </div>
 
-            {/* Stable Status Explanation (Fixed Height to prevent layout jumping) */}
             <div className="h-16 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-1">
-              <h3 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
+              <h3 className="text-[16px] font-bold text-[#0A2540]">
                 {callStatus === "idle" && "Ready to Start Phone Conversation"}
                 {callStatus === "connecting" && "Dialing & Connecting to Hospital Assistant..."}
                 {callStatus === "connected" &&
@@ -1273,105 +1257,94 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
                     : "Listening Hands-Free... Speak Your Inquiry")}
                 {callStatus === "ended" && "Call Finished"}
               </h3>
-              <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] line-clamp-2">
+              <p className="text-[12.5px] text-[#5B6B7F] line-clamp-2">
                 {callStatus === "connected"
                   ? "Hands-free continuous mode. If the AI is answering, speak anytime to instantly stop the AI and ask another question."
                   : "Autonomous clinical phone simulation for doctor shifts, emergency triage, and appointment booking."}
               </p>
             </div>
 
-            {/* Stable Interim Caption Area (Fixed Height) */}
             <div className="h-8 flex items-center justify-center w-full">
               {interimText ? (
-                <div className="px-3.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-xs text-[#7c3aed] dark:text-purple-300 font-semibold max-w-md truncate">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 mr-1.5">Hearing:</span>
+                <div className="px-3 py-1 rounded-[8px] bg-[#EEF0FF] border border-[#D4D0FA] text-[12px] text-[#3B30C4] font-medium max-w-md truncate">
+                  <span className="text-[10.5px] uppercase font-semibold text-[#5B6B7F] mr-1.5">Hearing:</span>
                   &ldquo;{interimText}&rdquo;
                 </div>
               ) : null}
             </div>
           </div>
 
-          {/* =========================================================================
-              THE 3 CORE BUTTONS (CALL, MUTE, END) - STABLE, CLEAN & RIGID
-              ========================================================================= */}
-          <div className="pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347] flex flex-col items-center justify-center gap-3">
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {/* BUTTON 1: IN-BROWSER MIC VOICE CALL (When Idle / Ended) */}
+          {/* 3 Core Buttons */}
+          <div className="pt-4 border-t border-[#EEF2F6] flex flex-col items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               {callStatus !== "connected" ? (
                 <button
                   type="button"
                   onClick={handleStartCall}
                   disabled={callStatus === "connecting"}
-                  className="inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  className="hva-btn !h-[42px] !px-6 !text-[13.5px]"
                   title="Start Voice Call in Browser"
                 >
-                  <Phone className="h-5 w-5" />
+                  <Phone className="h-4 w-4" />
                   <span>Start Voice Call</span>
                 </button>
               ) : (
-              <>
-                {/* BUTTON 2: MUTE / UNMUTE (During Call) */}
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className={`inline-flex items-center justify-center gap-2 h-12 px-6 rounded-2xl text-xs font-bold transition-colors cursor-pointer border ${
-                    isMuted
-                      ? "bg-amber-500 text-white border-amber-600 shadow-sm hover:bg-amber-600"
-                      : "bg-[#f3f0fb] dark:bg-[#1a1530] text-[#150f26] dark:text-white border-[#e6e0f5] dark:border-[#2b2347] hover:bg-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                  title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
-                >
-                  {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#7c3aed]" />}
-                  <span>{isMuted ? "Unmute" : "Mute"}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    className={`hva-btn ${
+                      isMuted
+                        ? "!bg-[#F59E0B] hover:!bg-[#D97706]"
+                        : "hva-btn-ghost"
+                    }`}
+                    title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                  >
+                    {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#5144E0]" />}
+                    <span>{isMuted ? "Unmute" : "Mute"}</span>
+                  </button>
 
-                {/* ACTIVE CALL INDICATOR (Center Pill) */}
-                <div className="inline-flex items-center gap-2 h-12 px-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold text-xs">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <span>Connected</span>
-                </div>
+                  <span className="hva-tag !py-2 !px-3.5">Connected</span>
 
-                {/* BUTTON 3: END CALL (During Call) */}
-                <button
-                  type="button"
-                  onClick={handleEndCall}
-                  className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md shadow-red-600/20 active:scale-95 transition-all cursor-pointer"
-                  title="End Call and Disconnect"
-                >
-                  <PhoneOff className="h-4 w-4" />
-                  <span>End Call</span>
-                </button>
-              </>
-            )}
+                  <button
+                    type="button"
+                    onClick={handleEndCall}
+                    className="hva-btn !bg-[#DC2626] hover:!bg-[#B91C1C]"
+                    title="End Call and Disconnect"
+                  >
+                    <PhoneOff className="h-4 w-4" />
+                    <span>End Call</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Right Column: Live Conversation Transcript Stream (5 Cols) */}
-        <div className="lg:col-span-5 flex flex-col justify-between p-6 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_4px_24px_-6px_rgba(21,15,38,0.06)] min-h-[460px]">
+        {/* Right Column: Live Conversation Transcript */}
+        <div className="lg:col-span-5 hva-card flex flex-col justify-between min-h-[460px]">
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F6]">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#7c3aed]" />
-                <h3 className="font-['Bricolage_Grotesque',sans-serif] text-sm font-bold text-[#150f26] dark:text-white">
+                <Sparkles className="h-4 w-4 text-[#5144E0]" />
+                <h3 className="text-[14px] font-semibold text-[#0A2540]">
                   Live Conversation Transcript
                 </h3>
               </div>
-              <span className="text-[11px] font-mono font-bold text-[#625b7e] dark:text-[#a29bc2]">
+              <span className="text-[12px] font-mono font-semibold text-[#5B6B7F]">
                 {conversation.length} Turns
               </span>
             </div>
 
-            {/* Scrollable Transcript Messages */}
             <div
               ref={chatScrollRef}
-              className="mt-4 space-y-3.5 max-h-[340px] overflow-y-auto pr-1 text-xs"
+              className="mt-4 space-y-3.5 max-h-[340px] overflow-y-auto pr-1 text-[13px]"
             >
               {conversation.length === 0 ? (
-                <div className="h-48 flex flex-col items-center justify-center text-center text-slate-400 space-y-2">
-                  <Phone className="h-8 w-8 text-slate-300 dark:text-slate-700" />
-                  <p>No call active yet.</p>
-                  <p className="text-[11px] text-slate-400 max-w-[200px]">
+                <div className="h-48 flex flex-col items-center justify-center text-center text-[#6B7A8C] space-y-2">
+                  <Phone className="h-7 w-7 text-[#D5DCE5]" />
+                  <p className="text-[13px] font-medium text-[#5B6B7F]">No call active yet.</p>
+                  <p className="text-[12px] text-[#6B7A8C] max-w-[220px]">
                     Click &ldquo;Start Voice Call&rdquo; to test live spoken turns.
                   </p>
                 </div>
@@ -1383,21 +1356,21 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
                       turn.sender === "user" ? "items-end" : "items-start"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 mb-1 text-[10px] font-bold text-[#625b7e] dark:text-[#a29bc2]">
+                    <div className="flex items-center gap-1.5 mb-1 text-[11px] font-medium text-[#6B7A8C]">
                       <span>{turn.sender === "user" ? "Caller (You)" : "Hospital AI Agent"}</span>
-                      <span>&bull;</span>
+                      <span>·</span>
                       <span>{turn.timestamp}</span>
                       {turn.interrupted && (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                        <span className="hva-tag hva-tag-w !py-0 !px-1.5 !text-[10px]">
                           Interrupted
                         </span>
                       )}
                     </div>
                     <div
-                      className={`max-w-[85%] rounded-2xl p-3 text-xs leading-relaxed shadow-xs ${
+                      className={`max-w-[85%] rounded-[10px] px-3 py-2.5 text-[13px] leading-relaxed ${
                         turn.sender === "user"
-                          ? "bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white rounded-tr-xs"
-                          : "bg-[#f3f0fb] dark:bg-[#1a1530] text-[#150f26] dark:text-white rounded-tl-xs border border-[#e6e0f5] dark:border-[#2b2347]"
+                          ? "bg-[#5144E0] text-white"
+                          : "bg-[#F6F9FC] text-[#0A2540] border border-[#E3E8EE]"
                       }`}
                     >
                       {turn.text}
@@ -1406,9 +1379,8 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
                 ))
               )}
 
-              {/* Bot thinking indicator */}
               {isProcessingTurn && (
-                <div className="flex items-center gap-2 text-xs text-[#7c3aed] font-semibold">
+                <div className="flex items-center gap-2 text-[12.5px] text-[#5144E0] font-medium">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>Processing response...</span>
                 </div>
@@ -1416,10 +1388,9 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
             </div>
           </div>
 
-          {/* Fallback Text Input Bar */}
           <form
             onSubmit={handleManualSubmit}
-            className="pt-4 border-t border-[#e6e0f5] dark:border-[#2b2347] flex items-center gap-2"
+            className="pt-3.5 border-t border-[#EEF2F6] flex items-center gap-2"
           >
             <input
               type="text"
@@ -1433,12 +1404,12 @@ export const VoicePlayground: React.FC<VoicePlaygroundProps> = ({
                   : "Or type a test message and press Enter..."
               }
               disabled={isProcessingTurn}
-              className="flex-1 h-10 px-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f3f0fb] dark:bg-[#1a1530] text-xs text-[#150f26] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/30 placeholder:text-slate-400"
+              className="hva-in flex-1"
             />
             <button
               type="submit"
               disabled={!manualInput.trim() || isProcessingTurn}
-              className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-[#6d28d9] to-[#9333ea] text-white text-xs font-semibold shadow-xs hover:brightness-105 active:scale-95 disabled:opacity-50 transition-all cursor-pointer flex items-center gap-1.5"
+              className="hva-btn !h-[38px] !px-3.5"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

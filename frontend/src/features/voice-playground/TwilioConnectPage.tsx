@@ -3,18 +3,11 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   PhoneCall,
-  Save,
   Loader2,
   CheckCircle2,
   AlertCircle,
   Eye,
   EyeOff,
-  Database,
-  Globe,
-  Volume2,
-  KeyRound,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
@@ -214,98 +207,78 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
     (typeof document !== "undefined" ? document.getElementById("header-actions-portal") : null);
 
   const headerControls = (
-    <div className="flex items-center gap-2.5 flex-wrap">
+    <div className="flex items-center gap-2 flex-wrap">
+      <span className={dbConfigured ? "hva-tag" : "hva-tag hva-tag-w"}>
+        Tenant DB · {dbConfigured ? "active" : "not configured"}
+      </span>
       {onBack && (
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f8f6fd] dark:bg-[#1a1530] hover:bg-purple-50 dark:hover:bg-[#241d3d] text-xs font-bold text-[#150f26] dark:text-white transition-all cursor-pointer"
+          className="hva-btn hva-btn-ghost"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Voice AI Studio</span>
         </button>
       )}
-      <div
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border ${
-          dbConfigured
-            ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70"
-            : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/70"
-        }`}
-      >
-        <Database className="h-3.5 w-3.5" />
-        <span>{dbConfigured ? "Tenant DB Active" : "Not Configured in DB"}</span>
-      </div>
     </div>
   );
 
-  const inputClass =
-    "w-full h-11 px-3.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f9f8fd] dark:bg-[#18132a] text-xs font-medium text-[#150f26] dark:text-white placeholder:text-[#9c94b8] dark:placeholder:text-[#665f82] focus:outline-none focus:ring-2 focus:ring-[#7c3aed]/40 focus:border-[#7c3aed] transition-all disabled:opacity-60";
+  const inputClass = "hva-in";
 
-  const labelClass =
-    "block text-[11px] font-bold uppercase tracking-wider text-[#625b7e] dark:text-[#a29bc2] mb-1.5";
+  const labelClass = "hva-lbl";
 
   return (
-    <div className="w-full space-y-6 font-['Figtree',system-ui,sans-serif]">
-      {portalTarget ? createPortal(headerControls, portalTarget) : <div className="flex justify-between items-center">{headerControls}</div>}
+    <div className="w-full space-y-4 font-sans">
+      {portalTarget ? createPortal(headerControls, portalTarget) : <div className="flex justify-end">{headerControls}</div>}
 
       {isLoading ? (
-        <div className="p-12 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] flex flex-col items-center justify-center gap-3">
-          <Loader2 className="h-7 w-7 animate-spin text-[#7c3aed]" />
-          <p className="text-xs font-semibold text-[#625b7e] dark:text-[#a29bc2]">
+        <div className="hva-card py-12 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="h-6 w-6 animate-spin text-[#5144E0]" />
+          <p className="text-[13px] font-medium text-[#5B6B7F]">
             Loading tenant Twilio settings...
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Tenant DB Configuration Form */}
+        <div className="flex flex-col lg:flex-row gap-[14px] items-start">
+          {/* Left Column (flex: 1.6): Tenant DB Configuration Form */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSave();
             }}
-            className="lg:col-span-7 space-y-5 p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_12px_36px_-14px_rgba(21,15,38,0.08)]"
+            className="w-full lg:flex-[1.6] hva-card flex flex-col gap-[14px]"
           >
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#e6e0f5] dark:border-[#2b2347]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                    <KeyRound className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="font-['Bricolage_Grotesque',sans-serif] text-lg font-bold text-[#150f26] dark:text-white">
-                      Twilio Cloud Credentials & Routing
-                    </h2>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                      Stored directly in DB for{" "}
-                      <span className="font-semibold text-[#150f26] dark:text-white">{hospitalName}</span>{" "}
-                      <span className="font-mono text-[10px] opacity-75">({tenantIdLabel.slice(0, 8)})</span>
-                    </p>
-                  </div>
-                </div>
-              </div>
+            {/* Step Pills */}
+            <div className="flex flex-wrap gap-2">
+              <span className="hva-tag hva-tag-v">1 Credentials</span>
+              <span className="hva-tag hva-tag-n">2 Routing</span>
+              <span className="hva-tag hva-tag-n">3 Voice</span>
             </div>
 
             {saveFeedback && (
               <div
-                className={`p-3.5 rounded-2xl border text-xs flex items-center gap-2.5 ${
+                className={`p-3 rounded-[8px] border text-[12.5px] flex items-center gap-2 ${
                   saveFeedback.type === "success"
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
-                    : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200"
+                    ? "bg-[#E3F6EE] border-[#B7EAD3] text-[#0B6B4A]"
+                    : "bg-[#FEE2E2] border-[#FECACA] text-[#991B1B]"
                 }`}
               >
                 {saveFeedback.type === "success" ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                 ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                  <AlertCircle className="h-4 w-4 shrink-0" />
                 )}
                 <span>{saveFeedback.text}</span>
               </div>
             )}
 
+            <div className="text-[14px] font-semibold text-[#0A2540]">Twilio credentials</div>
+
             {/* Section 1: Credentials & Phone Numbers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>Twilio Account SID</label>
+                <label className={labelClass}>Account SID</label>
                 <input
                   type="text"
                   value={accountSid}
@@ -318,10 +291,10 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
 
               <div>
                 <label className={labelClass}>
-                  Twilio Auth Token{" "}
+                  Auth token{" "}
                   {authTokenSet && (
-                    <span className="normal-case font-semibold text-emerald-600 dark:text-emerald-400 ml-1">
-                      (Saved {authTokenPreview})
+                    <span className="font-medium text-[#0B6B4A] ml-1">
+                      · saved {authTokenPreview}
                     </span>
                   )}
                 </label>
@@ -333,7 +306,7 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                     disabled={isOperator}
                     placeholder={
                       authTokenSet
-                        ? "Leave blank to keep saved token"
+                        ? "•••••••••••••••• (leave blank to keep)"
                         : "Enter Twilio Auth Token"
                     }
                     className={`${inputClass} font-mono pr-10`}
@@ -341,7 +314,7 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAuthToken((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#625b7e] hover:text-[#150f26] dark:text-[#a29bc2] dark:hover:text-white cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7A8C] hover:text-[#0A2540] cursor-pointer"
                     title={showAuthToken ? "Hide token" : "Show token"}
                   >
                     {showAuthToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -350,7 +323,7 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
               </div>
 
               <div>
-                <label className={labelClass}>Twilio From Number (Caller ID)</label>
+                <label className={labelClass}>From number (caller ID)</label>
                 <input
                   type="text"
                   value={phoneNumber}
@@ -362,7 +335,7 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
               </div>
 
               <div>
-                <label className={labelClass}>Default Test Recipient Number</label>
+                <label className={labelClass}>Default test number</label>
                 <input
                   type="text"
                   value={toPhoneNumber}
@@ -377,55 +350,47 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
               </div>
             </div>
 
-            {/* Section 2: Webhooks */}
-            <div className="pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347] space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#150f26] dark:text-white">
-                <Globe className="h-4 w-4 text-[#7c3aed]" />
-                <span>Webhook & Endpoint URLs</span>
+            {/* Section 2: Routing */}
+            <div className="pt-[14px] border-t border-[#E3E8EE] flex flex-col gap-3">
+              <div className="text-[14px] font-semibold text-[#0A2540]">Routing</div>
+
+              <div>
+                <label className={labelClass}>Public webhook base URL</label>
+                <input
+                  type="url"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  disabled={isOperator}
+                  placeholder="https://your-tunnel-or-domain.com"
+                  className={`${inputClass} font-mono text-[12.5px]`}
+                />
+                <p className="mt-1 text-[11.5px] text-[#5B6B7F]">
+                  Twilio fetches{" "}
+                  <span className="font-mono">/api/v1/telephony/twilio/twiml</span> and{" "}
+                  <span className="font-mono">/turn</span> from this URL.
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className={labelClass}>Public Webhook Base URL</label>
-                  <input
-                    type="url"
-                    value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
-                    disabled={isOperator}
-                    placeholder="https://your-tunnel-or-domain.com"
-                    className={`${inputClass} font-mono`}
-                  />
-                  <p className="mt-1 text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                    Twilio fetches{" "}
-                    <span className="font-mono">/api/v1/telephony/twilio/twiml</span> and{" "}
-                    <span className="font-mono">/turn</span> from this HTTPS base URL.
-                  </p>
-                </div>
-
-                <div>
-                  <label className={labelClass}>Custom TwiML Call URL (Optional)</label>
-                  <input
-                    type="text"
-                    value={callUrl}
-                    onChange={(e) => setCallUrl(e.target.value)}
-                    disabled={isOperator}
-                    placeholder="Leave empty to use Hospital Voice AI Agent automatically"
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
+              <div>
+                <label className={labelClass}>Custom TwiML Call URL (optional)</label>
+                <input
+                  type="text"
+                  value={callUrl}
+                  onChange={(e) => setCallUrl(e.target.value)}
+                  disabled={isOperator}
+                  placeholder="Leave empty to use Hospital Voice AI Agent automatically"
+                  className={`${inputClass} font-mono text-[12.5px]`}
+                />
               </div>
             </div>
 
-            {/* Section 3: Voice & Speech Recognition */}
-            <div className="pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347] space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#150f26] dark:text-white">
-                <Volume2 className="h-4 w-4 text-[#7c3aed]" />
-                <span>Voice Persona & Speech Settings</span>
-              </div>
+            {/* Section 3: Voice */}
+            <div className="pt-[14px] border-t border-[#E3E8EE] flex flex-col gap-3">
+              <div className="text-[14px] font-semibold text-[#0A2540]">Voice</div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label className={labelClass}>Twilio TTS Voice</label>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-6">
+                  <label className={labelClass}>TTS voice</label>
                   <select
                     value={VOICE_OPTIONS.some((v) => v.value === ttsVoice) ? ttsVoice : "__custom"}
                     onChange={(e) => {
@@ -443,8 +408,8 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                   </select>
                 </div>
 
-                <div>
-                  <label className={labelClass}>Language Locale</label>
+                <div className="sm:col-span-4">
+                  <label className={labelClass}>Locale</label>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
@@ -459,8 +424,22 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                   </select>
                 </div>
 
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>Code</label>
+                  <input
+                    type="text"
+                    value={defaultCountryCode}
+                    onChange={(e) => setDefaultCountryCode(e.target.value)}
+                    disabled={isOperator}
+                    placeholder="+91"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className={labelClass}>Speech Timeout</label>
+                  <label className={labelClass}>Speech timeout</label>
                   <select
                     value={speechTimeout}
                     onChange={(e) => setSpeechTimeout(e.target.value)}
@@ -474,85 +453,51 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                     ))}
                   </select>
                 </div>
-
-                <div>
-                  <label className={labelClass}>Default Country Code</label>
-                  <input
-                    type="text"
-                    value={defaultCountryCode}
-                    onChange={(e) => setDefaultCountryCode(e.target.value)}
-                    disabled={isOperator}
-                    placeholder="+91"
-                    className={`${inputClass} font-mono`}
-                  />
+                <div className="flex items-end">
+                  <div className="w-full h-[38px] px-3 rounded-[8px] bg-[#F6F9FC] border border-[#E3E8EE] flex items-center justify-between text-[12px] text-[#5B6B7F]">
+                    <span>Tenant</span>
+                    <span className="font-semibold text-[#0A2540] truncate ml-2">
+                      {hospitalName} ({tenantIdLabel.slice(0, 8)})
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
             {!isOperator && (
-              <div className="pt-3 flex flex-wrap items-center justify-end gap-3">
+              <div className="pt-1 flex flex-wrap items-center gap-[10px]">
                 <button
                   type="submit"
                   disabled={isSaving || isTestingCall}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#f4f1fc] dark:bg-[#1a1530] hover:bg-purple-100 dark:hover:bg-[#241d3d] text-xs font-bold text-[#150f26] dark:text-white transition-all cursor-pointer disabled:opacity-50"
+                  className="hva-btn hva-btn-ghost"
                 >
-                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4 text-[#7c3aed]" />}
-                  <span>{isSaving ? "Saving..." : "Save Configuration"}</span>
+                  {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>{isSaving ? "Saving..." : "Save configuration"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleTestCall}
                   disabled={isSaving || isTestingCall}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-600/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                  className="hva-btn"
                 >
-                  {isTestingCall ? <Loader2 className="h-4 w-4 animate-spin" /> : <PhoneCall className="h-4 w-4" />}
-                  <span>{isTestingCall ? "Placing Call..." : "Save & Test Call"}</span>
+                  {isTestingCall && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>{isTestingCall ? "Placing Call..." : "Save & test call"}</span>
                 </button>
               </div>
             )}
           </form>
 
-          {/* Right Column: Live Test Call Launcher & Diagnostics */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-[0_12px_36px_-14px_rgba(21,15,38,0.08)] space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/25">
-                    <PhoneCall className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-['Bricolage_Grotesque',sans-serif] text-base font-bold text-[#150f26] dark:text-white">
-                      Test Live Twilio Call
-                    </h3>
-                    <p className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
-                      Uses this tenant&apos;s DB credentials — not .env
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#f9f8fd] dark:bg-[#18132a] border border-[#e6e0f5] dark:border-[#2b2347] space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#625b7e] dark:text-[#a29bc2]">Hospital Tenant</span>
-                  <span className="font-bold text-[#150f26] dark:text-white">{hospitalName}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#625b7e] dark:text-[#a29bc2]">Caller ID (From)</span>
-                  <span className="font-mono font-semibold text-[#150f26] dark:text-white">
-                    {phoneNumber || "Not set"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#625b7e] dark:text-[#a29bc2]">Voice / Locale</span>
-                  <span className="font-mono text-[11px] font-semibold text-[#7c3aed] dark:text-purple-300">
-                    {ttsVoice} ({language})
-                  </span>
-                </div>
-              </div>
+          {/* Right Column (flex: 1): Test Live Call & Language Mode */}
+          <div className="w-full lg:flex-1 flex flex-col gap-[14px]">
+            <div className="hva-card space-y-3">
+              <div className="text-[14px] font-semibold text-[#0A2540]">Test live call</div>
+              <p className="text-[12.5px] text-[#5B6B7F] -mt-1">
+                Uses this tenant&apos;s DB credentials — not .env
+              </p>
 
               <div>
-                <label className={labelClass}>Phone Number to Dial for Test</label>
+                <label className={labelClass}>Number to dial</label>
                 <input
                   type="text"
                   value={testTargetPhone}
@@ -562,37 +507,71 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                 />
               </div>
 
+              {/* Audio preview waveform matching UI Redesign */}
+              <div className="h-[64px] rounded-[10px] bg-[#F6F9FC] border border-[#E3E8EE] flex items-center justify-center px-4">
+                <svg
+                  width="100%"
+                  height="40"
+                  viewBox="0 0 260 40"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <g fill="#B9B3F5">
+                    <rect x="6" y="16" width="5" height="8" rx="2.5" />
+                    <rect x="18" y="11" width="5" height="18" rx="2.5" />
+                    <rect x="30" y="6" width="5" height="28" rx="2.5" />
+                    <rect x="42" y="13" width="5" height="14" rx="2.5" />
+                    <rect x="54" y="4" width="5" height="32" rx="2.5" />
+                    <rect x="66" y="10" width="5" height="20" rx="2.5" />
+                    <rect x="78" y="14" width="5" height="12" rx="2.5" />
+                    <rect x="90" y="7" width="5" height="26" rx="2.5" />
+                    <rect x="102" y="3" width="5" height="34" rx="2.5" />
+                    <rect x="114" y="12" width="5" height="16" rx="2.5" />
+                    <rect x="126" y="9" width="5" height="22" rx="2.5" />
+                    <rect x="138" y="5" width="5" height="30" rx="2.5" />
+                    <rect x="150" y="13" width="5" height="14" rx="2.5" />
+                    <rect x="162" y="8" width="5" height="24" rx="2.5" />
+                    <rect x="174" y="15" width="5" height="10" rx="2.5" />
+                    <rect x="186" y="10" width="5" height="20" rx="2.5" />
+                    <rect x="198" y="6" width="5" height="28" rx="2.5" />
+                    <rect x="210" y="12" width="5" height="16" rx="2.5" />
+                    <rect x="222" y="15" width="5" height="10" rx="2.5" />
+                    <rect x="234" y="17" width="5" height="6" rx="2.5" />
+                  </g>
+                </svg>
+              </div>
+
               <button
                 type="button"
                 onClick={handleTestCall}
                 disabled={isTestingCall || isSaving}
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/25 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
+                className="hva-btn w-full justify-center"
               >
                 {isTestingCall ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <PhoneCall className="h-5 w-5" />
+                  <PhoneCall className="h-4 w-4" />
                 )}
-                <span>{isTestingCall ? "Dispatching Call..." : "Place Test Call"}</span>
+                <span>{isTestingCall ? "Dispatching Call..." : "Place test call"}</span>
               </button>
 
               {testResult && (
                 <div
-                  className={`p-4 rounded-2xl border text-xs space-y-1.5 ${
+                  className={`p-3 rounded-[8px] border text-[12.5px] space-y-1 ${
                     testResult.status === "queued"
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
-                      : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200"
+                      ? "bg-[#E3F6EE] border-[#B7EAD3] text-[#0B6B4A]"
+                      : "bg-[#FEE2E2] border-[#FECACA] text-[#991B1B]"
                   }`}
                 >
                   {testResult.status === "queued" ? (
                     <>
-                      <div className="flex items-center gap-2 font-bold">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>Call Queued Successfully</span>
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span>Call queued successfully</span>
                       </div>
                       <p>
-                        Dialing <span className="font-mono font-bold">{testResult.patient_phone}</span> from{" "}
-                        <span className="font-mono font-bold">{testResult.twilio_from}</span>
+                        Dialing <span className="font-mono font-semibold">{testResult.patient_phone}</span> from{" "}
+                        <span className="font-mono font-semibold">{testResult.twilio_from}</span>
                       </p>
                       <p className="text-[11px] font-mono opacity-80 break-all">
                         SID: {testResult.twilio_sid}
@@ -600,9 +579,9 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
                     </>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2 font-bold">
-                        <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
-                        <span>Could Not Place Test Call</span>
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>Could not place test call</span>
                       </div>
                       <p className="leading-relaxed">{testResult.error || testResult.message}</p>
                     </>
@@ -611,18 +590,24 @@ export const TwilioConnectPage: React.FC<TwilioConnectPageProps> = ({
               )}
             </div>
 
-            {/* Info Card */}
-            <div className="p-5 rounded-3xl bg-[#f7f5fc] dark:bg-[#161226] border border-[#e6e0f5] dark:border-[#2b2347] space-y-3 text-xs">
-              <div className="flex items-center gap-2 font-bold text-[#150f26] dark:text-white">
-                <ShieldCheck className="h-4 w-4 text-[#7c3aed]" />
-                <span>Multi-Tenant Isolation Active</span>
+            {/* Language Mode Card */}
+            <div className="hva-card space-y-3">
+              <div className="text-[14px] font-semibold text-[#0A2540]">Language mode</div>
+              <div className="flex flex-wrap gap-2">
+                <span className="hva-tag hva-tag-v">Auto mirror</span>
+                <span className="hva-tag hva-tag-n">English</span>
+                <span className="hva-tag hva-tag-n">Hindi / Hinglish</span>
+                <span className="hva-tag hva-tag-n">ગુજરાતી</span>
               </div>
-              <p className="text-[#625b7e] dark:text-[#a29bc2] leading-relaxed">
-                Every hospital tenant manages its own Twilio SID, caller ID, webhook URL, and TTS voice in PostgreSQL. Outbound and inbound webhooks automatically load the matching tenant&apos;s settings without restarting Docker or editing <span className="font-mono">.env</span>.
-              </p>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#7c3aed] dark:text-purple-300 font-semibold">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Voice AI pipeline &amp; booking tools sync automatically on call answer.</span>
+              <div className="pt-2 border-t border-[#EEF2F6] space-y-1.5 text-[12px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#5B6B7F]">Caller ID</span>
+                  <span className="font-mono font-semibold text-[#0A2540]">{phoneNumber || "Not set"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#5B6B7F]">Voice</span>
+                  <span className="font-mono text-[#3B30C4] font-medium truncate ml-2">{ttsVoice}</span>
+                </div>
               </div>
             </div>
           </div>

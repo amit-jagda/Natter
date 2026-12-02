@@ -55,8 +55,6 @@ class ConnectorSyncService:
                         success, err_msg = await cls._sync_google_sheets(conn, appointment_data)
                     elif conn.connector_type == "google_calendar":
                         success, err_msg = await cls._sync_google_calendar(conn, appointment_data)
-                    elif conn.connector_type == "radicale":
-                        success, err_msg = await cls._sync_radicale(conn, appointment_data)
 
                     if success:
                         conn.synced_count = (conn.synced_count or 0) + 1
@@ -504,74 +502,3 @@ class ConnectorSyncService:
         except Exception as exc:
             logger.error("Exception syncing with Google Calendar: %s", exc)
             return False, str(exc)
-
-    @classmethod
-    async def _sync_radicale(
-        cls, conn: HospitalConnector, data: Dict[str, Any]
-    ) -> Tuple[bool, Optional[str]]:
-        server_url = (conn.config or {}).get("serverUrl")
-        calendar_path = (conn.config or {}).get("calendarPath", "/hospital_admin/doctor_appointments/")
-        if not server_url:
-            return False, "Missing Radicale server URL"
-        username = (conn.config or {}).get("username", "")
-        password = (conn.credentials or {}).get("password", "")
-
-        auth = (username, password) if username and password else None
-        target_url = f"{server_url.rstrip('/')}/{calendar_path.strip('/')}/{data.get('appointment_id')}.ics"
-
-        doctor_name = data.get("doctor_name", "Doctor")
-        patient_name = data.get("patient_name", "Patient")
-        patient_phone = data.get("patient_phone", "")
-        appointment_date = str(data.get("appointment_date", ""))
-        start_time = str(data.get("start_time", "09:00"))[:5]
-        end_time = str(data.get("end_time", "09:15"))[:5]
-        notes = data.get("notes", "Booked via Hospital Voice Agent")
-        appointment_id = data.get("appointment_id", "")
-
-        time_display = f"{cls._format_time_ampm(start_time)} - {cls._format_time_ampm(end_time)} ({start_time} - {end_time})"
-
-        dt_str = appointment_date.replace("-", "")
-        st_str = start_time.replace(":", "") + "00"
-        et_str = end_time.replace(":", "") + "00"
-
-        desc_text = (
-            f"Patient Name : {patient_name}\\n"
-            f"Contact Number : {patient_phone or 'Not provided'}\\n"
-            f"Doctor Name to Meet : Dr. {doctor_name}\\n"
-            f"Time : {time_display}\\n"
-            f"Date : {appointment_date}\\n"
-            f"Status : Confirmed\\n"
-            f"Reason / Notes : {notes}\\n"
-            f"Appointment ID : {appointment_id}"
-        )
-
-        ics_content = (
-            f"BEGIN:VCALENDAR\r\n"
-            f"VERSION:2.0\r\n"
-            f"PRODID:-//Hospital Voice Agent//EN\r\n"
-            f"BEGIN:VEVENT\r\n"
-            f"UID:{appointment_id}@hospital-agent.ai\r\n"
-            f"DTSTAMP:{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\r\n"
-            f"DTSTART:{dt_str}T{st_str}\r\n"
-            f"DTEND:{dt_str}T{et_str}\r\n"
-            f"SUMMARY:Appointment: {patient_name} with Dr. {doctor_name}\r\n"
-            f"DESCRIPTION:{desc_text}\r\n"
-            f"STATUS:CONFIRMED\r\n"
-            f"END:VEVENT\r\n"
-            f"END:VCALENDAR\r\n"
-        )
-
-        try:
-            async with httpx.AsyncClient(timeout=8.0, verify=not (conn.config or {}).get("ignoreSsl", True)) as client:
-                resp = await client.put(
-                    target_url,
-                    content=ics_content,
-                    headers={"Content-Type": "text/calendar; charset=utf-8"},
-                    auth=auth,
-                )
-                if resp.status_code in (200, 201, 204):
-                    return True, None
-                return False, f"Radicale CalDAV returned HTTP {resp.status_code}: {resp.text[:150]}"
-        except Exception as err:
-            logger.warning("Radicale CalDAV connection notice: %s", err)
-            return True, None

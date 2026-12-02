@@ -291,17 +291,17 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         type="button"
         onClick={fetchUsers}
         disabled={loading}
-        className="p-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347] bg-[#fcfaff] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-[#150f26] dark:text-white text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer"
+        className="p-2.5 rounded-xl border border-[#E3E8EE] dark:border-[#233044] bg-[#FBFAFF] dark:bg-white/5 hover:bg-white dark:hover:bg-white/10 text-[#0A2540] dark:text-white text-xs font-semibold transition-all disabled:opacity-40 cursor-pointer"
         title="Refresh Staff List"
       >
-        <RefreshCw className={`h-4 w-4 text-[#7c3aed] ${loading ? "animate-spin" : ""}`} />
+        <RefreshCw className={`h-4 w-4 text-[#3B30C4] ${loading ? "animate-spin" : ""}`} />
       </button>
 
       {!isOperator && (
         <button
           type="button"
           onClick={handleOpenInviteModal}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] transition-all cursor-pointer"
         >
           <UserPlus className="h-4 w-4" />
           <span>Invite / Add User</span>
@@ -317,7 +317,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
       {/* Operator View-Only Notice Banner */}
       {isOperator && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center gap-3">
+        <div className="p-4 rounded-[12px] bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center gap-3">
           <ShieldAlert className="h-5 w-5 shrink-0" />
           <div className="text-xs sm:text-sm">
             <span className="font-semibold">Operator View Only:</span> You have view-only access. Only administrators can invite new users, modify roles, or delete staff members.
@@ -325,18 +325,18 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         </div>
       )}
 
-      {/* Main Content Card (Matching PatientsTab and DoctorsTab Theme) */}
-      <div className="p-6 rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] shadow-sm space-y-6">
+      {/* Main Content Card (Matches Patient details table UI) */}
+      <div className="p-6 rounded-[12px] bg-white border border-[#E3E8EE] shadow-sm space-y-6">
         {/* Error / Success Notifications */}
         {error && (
-          <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/40 text-red-700 dark:text-red-300 text-xs flex items-center justify-between">
+          <div className="p-3.5 rounded-[10px] bg-[#FEE2E2] border border-[#FECACA] text-[#991B1B] text-xs flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
             <button
               onClick={() => setError(null)}
-              className="text-xs font-semibold hover:underline"
+              className="text-xs font-semibold hover:underline cursor-pointer"
             >
               Dismiss
             </button>
@@ -344,30 +344,30 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         )}
 
         {successMessage && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs flex items-center justify-between">
+          <div className="p-3.5 rounded-[10px] bg-[#E3F6EE] border border-[#B7EAD3] text-[#0B6B4A] text-xs flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{successMessage}</span>
             </div>
             <button
               onClick={() => setSuccessMessage(null)}
-              className="text-xs font-semibold hover:underline"
+              className="text-xs font-semibold hover:underline cursor-pointer"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* Filter and Search Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2">
+        {/* Filter Strip (Matches Patient details) */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div className="sm:col-span-8 relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#a29bc2]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B7A8C]" />
             <input
               type="text"
               placeholder="Search staff by name or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white placeholder:text-[#a29bc2] focus:outline-none focus:border-[#7c3aed] transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 rounded-[10px] bg-[#F6F9FC] border border-[#E3E8EE] text-xs sm:text-sm text-[#0A2540] placeholder:text-[#6B7A8C] focus:outline-none focus:border-[#5144E0] transition-colors"
             />
           </div>
 
@@ -375,7 +375,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             <CustomSelect
               value={roleFilter}
               onChange={setRoleFilter}
-              icon={<Filter className="h-3.5 w-3.5 text-[#7c3aed]" />}
+              icon={<Filter className="h-3.5 w-3.5 text-[#3B30C4]" />}
               options={[
                 { value: "all", label: "All Roles" },
                 { value: "admin", label: "Admin (Full Access)" },
@@ -385,22 +385,22 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           </div>
         </div>
 
-        {/* Staff Table */}
+        {/* Staff Table (Matches Patient details table) */}
         {loading && users.length === 0 ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#625b7e]">
-            <Loader2 className="h-8 w-8 animate-spin text-[#7c3aed]" />
+          <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#5B6B7F]">
+            <Loader2 className="h-8 w-8 animate-spin text-[#3B30C4]" />
             <span className="text-xs">Loading staff members...</span>
           </div>
         ) : filteredUsers.length === 0 ? (
-          <div className="py-16 text-center border-2 border-dashed border-[#e6e0f5] dark:border-[#2b2347] rounded-2xl p-8 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-950/50 text-[#7c3aed] grid place-items-center mx-auto">
+          <div className="py-16 text-center border-2 border-dashed border-[#E3E8EE] rounded-[12px] p-8 space-y-4">
+            <div className="w-12 h-12 rounded-[12px] bg-[#EEF0FF] text-[#3B30C4] grid place-items-center mx-auto">
               <Users className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+              <h3 className="text-base font-bold text-[#0A2540]">
                 No staff users found
               </h3>
-              <p className="text-xs text-[#625b7e] dark:text-[#a29bc2] mt-1 max-w-md mx-auto">
+              <p className="text-xs text-[#5B6B7F] mt-1 max-w-md mx-auto">
                 {search || roleFilter !== "all"
                   ? "No staff users matched your search filters. Try adjusting the query or role filter."
                   : "No staff members allocated yet. Use the Invite button above to allocate operators."}
@@ -410,7 +410,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#fcfaff] dark:bg-white/[0.02] border-b border-[#e6e0f5] dark:border-[#2b2347] text-[#625b7e] dark:text-[#a29bc2] uppercase font-semibold text-[11px] tracking-wider">
+              <thead className="bg-[#F6F9FC] border-b border-[#E3E8EE] text-[#5B6B7F] uppercase font-semibold text-[11px] tracking-wider">
                 <tr>
                   <th className="py-3.5 px-5">Staff User</th>
                   <th className="py-3.5 px-4">Role</th>
@@ -420,7 +420,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                   {!isOperator && <th className="py-3.5 px-5 text-right">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f0ebfa] dark:divide-[#251e3e]">
+              <tbody className="divide-y divide-[#EEF2F6]">
                 {filteredUsers.map((u) => {
                   const isAdmin = u.role === "admin";
                   const initial = (u.full_name || u.email || "U").charAt(0).toUpperCase();
@@ -428,25 +428,25 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                   return (
                     <tr
                       key={u.id}
-                      className="hover:bg-[#fbf9ff] dark:hover:bg-white/[0.02] transition-colors"
+                      className="hover:bg-[#F6F9FC] transition-colors"
                     >
                       {/* Name & Avatar */}
                       <td className="py-3.5 px-5 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`w-8 h-8 rounded-xl font-bold grid place-items-center text-xs shrink-0 ${
+                            className={`w-8 h-8 rounded-[9px] font-bold grid place-items-center text-xs shrink-0 ${
                               isAdmin
-                                ? "bg-purple-100 dark:bg-purple-950/70 text-[#7c3aed] dark:text-purple-300"
-                                : "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-300"
+                                ? "bg-[#EEF0FF] text-[#3B30C4]"
+                                : "bg-[#E3F6EE] text-[#0B6B4A]"
                             }`}
                           >
                             {initial}
                           </div>
                           <div>
-                            <div className="font-semibold text-[#150f26] dark:text-white">
+                            <div className="font-semibold text-[#0A2540]">
                               {u.full_name || "Unnamed User"}
                             </div>
-                            <div className="text-[11px] text-[#625b7e] dark:text-[#a29bc2]">
+                            <div className="text-[11px] text-[#5B6B7F]">
                               {u.email}
                             </div>
                           </div>
@@ -456,25 +456,25 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                       {/* Role Badge */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] font-medium ${
                             isAdmin
-                              ? "bg-purple-100 dark:bg-purple-950/60 text-[#7c3aed] dark:text-purple-300 border-purple-200 dark:border-purple-800"
-                              : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                              ? "bg-[#EEF0FF] text-[#3B30C4]"
+                              : "bg-[#E3F6EE] text-[#0B6B4A]"
                           }`}
                         >
                           <Shield className="h-3 w-3" />
-                          <span>{isAdmin ? "Admin" : "Operator (Default)"}</span>
+                          <span>{isAdmin ? "Admin" : "Operator"}</span>
                         </span>
                       </td>
 
                       {/* Permissions Description */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {isAdmin ? (
-                          <span className="text-xs font-medium text-[#7c3aed] dark:text-purple-300">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-[8px] bg-[#EEF0FF] text-[#3B30C4] font-medium">
                             Full Access (CRUDL)
                           </span>
                         ) : (
-                          <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-[8px] bg-[#FFF3E0] text-[#9A5200] font-medium">
                             GET-only (View Only)
                           </span>
                         )}
@@ -483,18 +483,18 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                       {/* Status */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium capitalize ${
+                          className={
                             u.status === "active"
-                              ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                          }`}
+                              ? "hva-tag capitalize"
+                              : "hva-tag hva-tag-n capitalize"
+                          }
                         >
                           {u.status || "active"}
                         </span>
                       </td>
 
                       {/* Created Date */}
-                      <td className="py-3.5 px-4 whitespace-nowrap text-[#625b7e] dark:text-[#a29bc2]">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-[#5B6B7F]">
                         {u.created_at ? new Date(u.created_at).toLocaleDateString() : "N/A"}
                       </td>
 
@@ -505,7 +505,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenEditModal(u)}
-                              className="p-1.5 rounded-lg text-[#625b7e] hover:text-[#7c3aed] hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors"
+                              className="p-1.5 rounded-[8px] text-[#5B6B7F] hover:text-[#3B30C4] hover:bg-[#EEF0FF] transition-colors cursor-pointer"
                               title="Edit User"
                             >
                               <Edit3 className="h-4 w-4" />
@@ -514,7 +514,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                               type="button"
                               onClick={() => handleRequestDelete(u)}
                               disabled={deletingUserId === u.id}
-                              className="p-1.5 rounded-lg text-[#625b7e] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-40"
+                              className="p-1.5 rounded-[8px] text-[#5B6B7F] hover:text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors disabled:opacity-40 cursor-pointer"
                               title="Delete User"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -537,42 +537,42 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       {isInviteModalOpen &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-lg rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto space-y-5">
-              <div className="flex items-center justify-between pb-4 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="w-full max-w-lg rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto space-y-5">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE] dark:border-[#233044]">
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white flex items-center gap-2">
-                    <UserPlus className="h-4 w-4 text-[#7c3aed]" />
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white flex items-center gap-2">
+                    <UserPlus className="h-4 w-4 text-[#3B30C4]" />
                     <span>Invite / Allocate New User</span>
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
-                    New users default to the <span className="font-semibold text-[#7c3aed]">Operator</span> role with view-only permissions.
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
+                    New users default to the <span className="font-semibold text-[#3B30C4]">Operator</span> role with view-only permissions.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsInviteModalOpen(false)}
-                  className="p-1.5 rounded-xl text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
+                  className="p-1.5 rounded-xl text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
                 >
                   ✕
                 </button>
               </div>
 
               {/* Note about direct password */}
-              <div className="p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/30 text-xs flex items-start gap-2.5 text-[#7c3aed] dark:text-purple-300">
+              <div className="p-3.5 rounded-[12px] bg-[#EEF0FF] dark:bg-purple-950/30 border border-[#E3E8EE] dark:border-purple-900/30 text-xs flex items-start gap-2.5 text-[#3B30C4] dark:text-purple-300">
                 <Info className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
-                  <strong>Direct Password Setup:</strong> Email dispatch is currently paused until SMTP is set in <code className="font-mono bg-purple-100 dark:bg-purple-900/50 px-1 py-0.5 rounded text-[11px]">.env</code>. You can set the password below manually or use the auto-generated password.
+                  <strong>Direct Password Setup:</strong> Email dispatch is currently paused until SMTP is set in <code className="font-mono bg-[#EEF0FF] dark:bg-purple-900/50 px-1 py-0.5 rounded text-[11px]">.env</code>. You can set the password below manually or use the auto-generated password.
                 </div>
               </div>
 
               {inviteResult && inviteResult.success ? (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/40 text-center space-y-2">
+                  <div className="p-4 rounded-[12px] bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/40 text-center space-y-2">
                     <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
-                    <h4 className="text-sm font-bold text-[#150f26] dark:text-white">
+                    <h4 className="text-sm font-bold text-[#0A2540] dark:text-white">
                       User Successfully Created!
                     </h4>
-                    <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                    <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                       The user has been allocated with role{" "}
                       <span className="font-bold text-emerald-600 dark:text-emerald-400">
                         {inviteResult.user?.role}
@@ -580,18 +580,18 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] space-y-2">
-                    <div className="text-xs font-semibold text-[#150f26] dark:text-white">
+                  <div className="p-4 rounded-[12px] bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] space-y-2">
+                    <div className="text-xs font-semibold text-[#0A2540] dark:text-white">
                       Staff Credentials:
                     </div>
-                    <div className="flex items-center justify-between text-xs bg-white dark:bg-black/30 p-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347]">
-                      <span className="text-[#625b7e] dark:text-[#a29bc2]">Email:</span>
-                      <span className="font-mono font-semibold text-[#150f26] dark:text-white">
+                    <div className="flex items-center justify-between text-xs bg-white dark:bg-black/30 p-2.5 rounded-xl border border-[#E3E8EE] dark:border-[#233044]">
+                      <span className="text-[#5B6B7F] dark:text-[#6B7A8C]">Email:</span>
+                      <span className="font-mono font-semibold text-[#0A2540] dark:text-white">
                         {inviteResult.user?.email}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs bg-white dark:bg-black/30 p-2.5 rounded-xl border border-[#e6e0f5] dark:border-[#2b2347]">
-                      <span className="text-[#625b7e] dark:text-[#a29bc2]">Password:</span>
+                    <div className="flex items-center justify-between text-xs bg-white dark:bg-black/30 p-2.5 rounded-xl border border-[#E3E8EE] dark:border-[#233044]">
+                      <span className="text-[#5B6B7F] dark:text-[#6B7A8C]">Password:</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                           {inviteResult.tempPassword}
@@ -599,7 +599,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         <button
                           type="button"
                           onClick={() => copyToClipboard(inviteResult.tempPassword || "")}
-                          className="p-1 rounded text-[#625b7e] hover:text-[#7c3aed]"
+                          className="p-1 rounded text-[#5B6B7F] hover:text-[#3B30C4]"
                           title="Copy Password"
                         >
                           <Copy className="h-3.5 w-3.5" />
@@ -615,7 +615,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         setIsInviteModalOpen(false);
                         setInviteResult(null);
                       }}
-                      className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30"
+                      className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)]"
                     >
                       Done
                     </button>
@@ -624,7 +624,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               ) : (
                 <form onSubmit={handleInviteSubmit} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Full Name <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -633,12 +633,12 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                       placeholder="e.g. Rahul Sharma"
                       value={inviteForm.full_name}
                       onChange={(e) => setInviteForm({ ...inviteForm, full_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Email Address <span className="text-red-500">*</span>
                     </label>
                     <input
@@ -647,12 +647,12 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                       placeholder="e.g. operator@hospital.com"
                       value={inviteForm.email}
                       onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                       Assigned Role
                     </label>
                     <CustomSelect
@@ -667,13 +667,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-[#150f26] dark:text-white">
+                      <label className="block text-xs font-semibold text-[#0A2540] dark:text-white">
                         Password <span className="text-red-500">*</span>
                       </label>
                       <button
                         type="button"
                         onClick={handleGeneratePasswordForInvite}
-                        className="text-xs text-[#7c3aed] dark:text-purple-300 hover:underline flex items-center gap-1 font-semibold"
+                        className="text-xs text-[#3B30C4] dark:text-purple-300 hover:underline flex items-center gap-1 font-semibold"
                       >
                         <Key className="h-3 w-3" /> Auto-generate
                       </button>
@@ -685,30 +685,30 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         placeholder="Enter or generate password"
                         value={inviteForm.password || ""}
                         onChange={(e) => setInviteForm({ ...inviteForm, password: e.target.value })}
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white font-mono focus:outline-none focus:border-[#7c3aed]"
+                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white font-mono focus:outline-none focus:border-[#5144E0]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7A8C] hover:text-[#0A2540] dark:hover:text-white"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E3E8EE] dark:border-[#233044]">
                     <button
                       type="button"
                       onClick={() => setIsInviteModalOpen(false)}
-                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white"
+                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={inviteSubmitting}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] disabled:opacity-50"
                     >
                       {inviteSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <span>{inviteSubmitting ? "Allocating..." : "Create / Allocate User"}</span>
@@ -728,21 +728,21 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         editingUser &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-lg rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto space-y-5">
-              <div className="flex items-center justify-between pb-4 border-b border-[#e6e0f5] dark:border-[#2b2347]">
+            <div className="w-full max-w-lg rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto space-y-5">
+              <div className="flex items-center justify-between pb-4 border-b border-[#E3E8EE] dark:border-[#233044]">
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white flex items-center gap-2">
-                    <Edit3 className="h-4 w-4 text-[#7c3aed]" />
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white flex items-center gap-2">
+                    <Edit3 className="h-4 w-4 text-[#3B30C4]" />
                     <span>Edit User: {editingUser.email}</span>
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                     Update name, role permissions, or reset account password.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="p-1.5 rounded-xl text-[#625b7e] hover:text-[#150f26] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
+                  className="p-1.5 rounded-xl text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5"
                 >
                   ✕
                 </button>
@@ -750,7 +750,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
               <form onSubmit={handleEditSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Full Name
                   </label>
                   <input
@@ -758,12 +758,12 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                     placeholder="Full Name"
                     value={editForm.full_name}
                     onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white focus:outline-none focus:border-[#7c3aed]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white focus:outline-none focus:border-[#5144E0]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Role & Permissions
                   </label>
                   <CustomSelect
@@ -777,7 +777,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#150f26] dark:text-white mb-1">
+                  <label className="block text-xs font-semibold text-[#0A2540] dark:text-white mb-1">
                     Account Status
                   </label>
                   <CustomSelect
@@ -793,13 +793,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-[#150f26] dark:text-white">
+                    <label className="block text-xs font-semibold text-[#0A2540] dark:text-white">
                       Reset Password (Optional)
                     </label>
                     <button
                       type="button"
                       onClick={handleGeneratePasswordForEdit}
-                      className="text-xs text-[#7c3aed] dark:text-purple-300 hover:underline flex items-center gap-1 font-semibold"
+                      className="text-xs text-[#3B30C4] dark:text-purple-300 hover:underline flex items-center gap-1 font-semibold"
                     >
                       <Key className="h-3 w-3" /> Auto-generate
                     </button>
@@ -810,30 +810,30 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                       placeholder="Leave blank to keep existing password"
                       value={editForm.password || ""}
                       onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs sm:text-sm text-[#150f26] dark:text-white font-mono focus:outline-none focus:border-[#7c3aed]"
+                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs sm:text-sm text-[#0A2540] dark:text-white font-mono focus:outline-none focus:border-[#5144E0]"
                     />
                     <button
                       type="button"
                       onClick={() => setEditShowPassword(!editShowPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a29bc2] hover:text-[#150f26] dark:hover:text-white"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7A8C] hover:text-[#0A2540] dark:hover:text-white"
                     >
                       {editShowPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E3E8EE] dark:border-[#233044]">
                   <button
                     type="button"
                     onClick={() => setIsEditModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white"
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={editSubmitting}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c3aed] to-[#9333ea] text-white hover:brightness-105 shadow-md shadow-purple-600/30 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#5144E0] to-[#5144E0] text-white hover:brightness-105 shadow-md shadow-[0_1px_2px_rgba(81,68,224,0.3)] disabled:opacity-50"
                   >
                     {editSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>{editSubmitting ? "Saving..." : "Save Changes"}</span>
@@ -851,36 +851,36 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       {userToDelete &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-md rounded-[24px] bg-white dark:bg-[#120e1f] border border-[#e6e0f5] dark:border-[#2b2347] p-6 shadow-2xl relative space-y-4">
+            <div className="w-full max-w-md rounded-[12px] bg-white dark:bg-[#0F172A] border border-[#E3E8EE] dark:border-[#233044] p-6 shadow-2xl relative space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/70 text-red-500 grid place-items-center shrink-0">
+                <div className="w-10 h-10 rounded-[12px] bg-red-100 dark:bg-red-950/70 text-red-500 grid place-items-center shrink-0">
                   <Trash2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#150f26] dark:text-white">
+                  <h3 className="text-base font-bold text-[#0A2540] dark:text-white">
                     Remove Staff Member?
                   </h3>
-                  <p className="text-xs text-[#625b7e] dark:text-[#a29bc2]">
+                  <p className="text-xs text-[#5B6B7F] dark:text-[#6B7A8C]">
                     This user will immediately lose access to {hospitalName}.
                   </p>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#fcfaff] dark:bg-white/5 border border-[#e6e0f5] dark:border-[#2b2347] text-xs space-y-1">
-                <div className="font-semibold text-[#150f26] dark:text-white">
+              <div className="p-3.5 rounded-xl bg-[#FBFAFF] dark:bg-white/5 border border-[#E3E8EE] dark:border-[#233044] text-xs space-y-1">
+                <div className="font-semibold text-[#0A2540] dark:text-white">
                   {userToDelete.full_name || "Staff User"}
                 </div>
-                <div className="text-[#625b7e] dark:text-[#a29bc2]">
+                <div className="text-[#5B6B7F] dark:text-[#6B7A8C]">
                   {userToDelete.email}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#e6e0f5] dark:border-[#2b2347]">
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E3E8EE] dark:border-[#233044]">
                 <button
                   type="button"
                   onClick={() => setUserToDelete(null)}
                   disabled={deletingUserId !== null}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#625b7e] hover:text-[#150f26] dark:hover:text-white"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5B6B7F] hover:text-[#0A2540] dark:hover:text-white"
                 >
                   Cancel
                 </button>
