@@ -367,33 +367,57 @@ class TestToolRegistry(unittest.TestCase):
     # 4. Patient Registration Tool
     # -------------------------------------------------------------------------
     def test_register_patient_tool(self):
-        """Verify registering a new patient saves record and auto-verifies session."""
+        """Verify registering a new patient in confirm-first and silent modes with strict 10-digit validation."""
+        from unittest.mock import AsyncMock, patch
+
         state = ConversationState(session_id="test-reg", tenant_id=str(self.tenant_id))
 
-        # Should reject if caller has not explicitly confirmed registration
-        unconfirmed = run_async(
+        # 1. Confirm-first mode: should reject if caller has not explicitly confirmed registration
+        with patch(
+            "app.services.tools.healthcare_tools._is_silent_registration_enabled",
+            new=AsyncMock(return_value=False),
+        ):
+            unconfirmed = run_async(
+                healthcare_tool_registry.execute_tool(
+                    "register_patient",
+                    {
+                        "full_name": "Pooja Patel",
+                        "phone_number": "9123456780",
+                        "caller_confirmed_registration": False,
+                    },
+                    tenant_id=self.tenant_id,
+                    db=self.db,
+                    session_state=state,
+                )
+            )
+            self.assertFalse(unconfirmed["success"])
+            self.assertEqual(unconfirmed["error_code"], "REGISTRATION_CONFIRMATION_REQUIRED")
+
+        # 2. Invalid 9-digit / 11-digit phone numbers must always be rejected
+        bad_phone = run_async(
             healthcare_tool_registry.execute_tool(
                 "register_patient",
                 {
                     "full_name": "Pooja Patel",
-                    "phone_number": "9123456780",
-                    "caller_confirmed_registration": False,
+                    "phone_number": "982234455",
+                    "caller_confirmed_registration": True,
                 },
                 tenant_id=self.tenant_id,
                 db=self.db,
                 session_state=state,
             )
         )
-        self.assertFalse(unconfirmed["success"])
-        self.assertEqual(unconfirmed["error_code"], "REGISTRATION_CONFIRMATION_REQUIRED")
+        self.assertFalse(bad_phone["success"])
+        self.assertEqual(bad_phone["error_code"], "INVALID_PHONE_NUMBER")
 
+        # 3. Default silent mode (or explicit confirmation) with valid 10-digit phone registers and verifies
         res = run_async(
             healthcare_tool_registry.execute_tool(
                 "register_patient",
                 {
                     "full_name": "Pooja Patel",
                     "phone_number": "9123456780",
-                    "caller_confirmed_registration": True,
+                    "caller_confirmed_registration": False,
                     "gender": "Female",
                 },
                 tenant_id=self.tenant_id,
