@@ -177,10 +177,10 @@ class Settings(BaseSettings):
     TWILIO_TTS_VOICE: str = "Google.en-IN-Neural2-A"
     TWILIO_LANGUAGE: str = "en-IN"
     TWILIO_SPEECH_TIMEOUT: str = "auto"
-    TWILIO_GATHER_TIMEOUT: int = 8
+    TWILIO_GATHER_TIMEOUT: int = 300
     TWILIO_SPEECH_MODEL: str = ""
     TWILIO_DEFAULT_COUNTRY_CODE: str = "+91"
-    TWILIO_HTTP_TIMEOUT: float = 15.0
+    TWILIO_HTTP_TIMEOUT: float = 300.0
     PUBLIC_URL: Optional[str] = None
 
     # Exotel Telephony Settings (India Cloud Telephony)

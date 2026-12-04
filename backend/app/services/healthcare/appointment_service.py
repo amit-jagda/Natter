@@ -317,7 +317,10 @@ class AppointmentService:
         """Cancel an appointment and release its reserved slot."""
         query = (
             select(Appointment)
-            .options(selectinload(Appointment.doctor).selectinload(Doctor.user))
+            .options(
+                selectinload(Appointment.doctor).selectinload(Doctor.user),
+                selectinload(Appointment.patient),
+            )
             .where(Appointment.id == appointment_id)
             .where(Appointment.tenant_id == tenant_id)
         )
@@ -345,6 +348,29 @@ class AppointmentService:
         await db.refresh(apt)
 
         doc_name = apt.doctor.user.full_name if (apt.doctor and apt.doctor.user) else "Doctor"
+        pat_name = apt.patient.name if apt.patient else "Patient"
+        pat_phone = apt.patient.phone if apt.patient else ""
+        try:
+            _schedule_connector_sync(
+                tenant_id=tenant_id,
+                appointment_data={
+                    "appointment_id": str(apt.id),
+                    "doctor_id": str(apt.doctor_id),
+                    "doctor_name": doc_name,
+                    "patient_id": str(apt.patient_id),
+                    "patient_name": pat_name,
+                    "patient_phone": pat_phone,
+                    "appointment_date": str(apt.appointment_date),
+                    "start_time": f"{apt.start_time.hour:02d}:{apt.start_time.minute:02d}",
+                    "end_time": f"{apt.end_time.hour:02d}:{apt.end_time.minute:02d}",
+                    "status": "cancelled",
+                    "action": "cancelled",
+                    "notes": apt.notes or "Cancelled via Hospital Voice Agent",
+                },
+            )
+        except Exception as sync_err:
+            logger.warning("Non-blocking external connector sync error on cancel: %s", sync_err)
+
         return {
             "success": True,
             "appointment_id": str(apt.id),
@@ -362,9 +388,10 @@ class AppointmentService:
         *,
         session_state: Optional[ConversationState] = None,
     ) -> BookingResult:
-        """Atomically reschedule an appointment to a new slot.
+        """Atomically reschedule an existing appointment to a new slot in-place.
 
-        Guarantees that the existing appointment is NOT lost if the new slot fails validation.
+        Updates the existing Appointment record (preserving appointment_id) so DB and
+        external connectors (Google Calendar / Google Sheets) update rather than duplicate.
         """
         query = (
             select(Appointment)
@@ -385,27 +412,105 @@ class AppointmentService:
                 message="Patient identity must be verified to reschedule an appointment.",
             )
 
-        # Attempt to book new slot within the same DB transaction first (commit=False flushes & validates GiST)
-        new_booking = await cls.book_appointment(
-            db=db,
-            tenant_id=tenant_id,
-            patient_id=apt.patient_id,
-            doctor_id=apt.doctor_id,
-            appointment_date=new_date,
-            start_time_str=new_start_time_str,
-            source=apt.source,
-            session_state=session_state,
-            commit=False,
-        )
+        start_t = cls._parse_time(new_start_time_str)
+        if not start_t:
+            return BookingResult(
+                success=False,
+                error_code="INVALID_TIME",
+                message="Invalid time format. Please provide HH:MM.",
+            )
 
-        if not new_booking.success:
-            return new_booking  # Keep original appointment intact
+        tz_res = await db.execute(select(Tenant.timezone).where(Tenant.id == tenant_id))
+        tz_row = tz_res.scalar_one_or_none()
+        tenant_tz_name = tz_row if isinstance(tz_row, str) else "Asia/Kolkata"
+        now_local = get_tenant_now(tenant_tz_name)
+        if new_date < now_local.date() or (
+            new_date == now_local.date()
+            and _time_to_minutes(start_t) <= (now_local.hour * 60 + now_local.minute)
+        ):
+            return BookingResult(
+                success=False,
+                error_code="INVALID_PAST_SLOT",
+                message="Cannot schedule an appointment in the past. Please choose a future date and time.",
+            )
 
-        # Cancel old appointment and commit both state changes atomically in one transaction
-        apt.status = "cancelled"
-        apt.notes = f"{apt.notes or ''} [Rescheduled to {new_booking.appointment_id}]".strip()
         try:
+            doc_query = (
+                select(Doctor)
+                .options(selectinload(Doctor.user), selectinload(Doctor.availabilities))
+                .where(Doctor.id == apt.doctor_id)
+                .where(Doctor.tenant_id == tenant_id)
+                .where(Doctor.is_active)
+                .with_for_update()
+            )
+            doc_res = await db.execute(doc_query)
+            doctor = doc_res.scalar_one_or_none()
+
+            if not doctor:
+                return BookingResult(
+                    success=False,
+                    error_code="DOCTOR_NOT_FOUND",
+                    message="Doctor not found or inactive in this hospital.",
+                )
+
+            pat_res = await db.execute(
+                select(Patient)
+                .where(Patient.id == apt.patient_id)
+                .where(Patient.tenant_id == tenant_id)
+            )
+            patient = pat_res.scalar_one_or_none()
+
+            duration = doctor.slot_duration_minutes or 30
+            start_min = _time_to_minutes(start_t)
+            end_t = _minutes_to_time(start_min + duration)
+            requested_slot_str = f"{start_t.hour:02d}:{start_t.minute:02d}"
+            end_slot_str = f"{end_t.hour:02d}:{end_t.minute:02d}"
+
+            is_same_slot = (
+                apt.status != "cancelled"
+                and apt.appointment_date == new_date
+                and apt.start_time.hour == start_t.hour
+                and apt.start_time.minute == start_t.minute
+            )
+            if not is_same_slot:
+                free_slots = await AvailabilityService.get_doctor_available_slots(
+                    db, tenant_id, apt.doctor_id, new_date
+                )
+                if not any(s.start_time == requested_slot_str for s in free_slots):
+                    alt_slots = [s.formatted for s in free_slots[:4]]
+                    return BookingResult(
+                        success=False,
+                        error_code="SLOT_CONFLICT",
+                        message=f"The requested slot at {_format_time_ampm(start_t)} is no longer available.",
+                        alternative_slots=alt_slots,
+                    )
+
+            tenant_tz = get_tenant_tz(tenant_tz_name)
+            start_dt = datetime.combine(new_date, start_t, tzinfo=tenant_tz).astimezone(timezone.utc)
+            end_dt = datetime.combine(new_date, end_t, tzinfo=tenant_tz).astimezone(timezone.utc)
+            try:
+                from asyncpg import Range as AsyncpgRange
+                tstz_range: Any = AsyncpgRange(start_dt, end_dt, lower_inc=True, upper_inc=False)
+            except ImportError:
+                tstz_range = (start_dt, end_dt)
+
+            # Capture previous slot details before updating in-place so external connectors
+            # can mark the old Sheet row CANCELLED and remove the old Calendar event.
+            prev_date = str(apt.appointment_date)
+            prev_start_time = f"{apt.start_time.hour:02d}:{apt.start_time.minute:02d}"
+            prev_end_time = f"{apt.end_time.hour:02d}:{apt.end_time.minute:02d}"
+
+            # Update existing appointment row in-place
+            apt.appointment_date = new_date
+            apt.start_time = start_t
+            apt.end_time = end_t
+            apt.appointment_range = tstz_range
+            apt.status = "confirmed"
+            if "[Rescheduled]" not in (apt.notes or ""):
+                apt.notes = f"{apt.notes or ''} [Rescheduled]".strip()
+
             await db.commit()
+            await db.refresh(apt)
         except Exception as exc:
             await db.rollback()
             logger.error("Atomic reschedule commit failed: %s", exc)
@@ -415,23 +520,29 @@ class AppointmentService:
                 message="Could not finalize reschedule. Your original appointment remains unchanged.",
             )
 
+        doctor_name = doctor.user.full_name if (doctor and doctor.user) else "Doctor"
+        patient_name = patient.name if patient else "Patient"
+        patient_phone = patient.phone if patient else ""
+
         try:
-            pat_res = await db.execute(select(Patient).where(Patient.id == apt.patient_id))
-            pat = pat_res.scalar_one_or_none()
             _schedule_connector_sync(
                 tenant_id=tenant_id,
                 appointment_data={
-                    "appointment_id": str(new_booking.appointment_id),
+                    "appointment_id": str(apt.id),
                     "doctor_id": str(apt.doctor_id),
-                    "doctor_name": new_booking.doctor_name or "Doctor",
+                    "doctor_name": doctor_name,
                     "patient_id": str(apt.patient_id),
-                    "patient_name": new_booking.patient_name or (pat.name if pat else "Patient"),
-                    "patient_phone": pat.phone if pat else "",
+                    "patient_name": patient_name,
+                    "patient_phone": patient_phone,
                     "appointment_date": str(new_date),
-                    "start_time": new_booking.start_time,
-                    "end_time": new_booking.end_time,
+                    "start_time": requested_slot_str,
+                    "end_time": end_slot_str,
                     "status": "confirmed",
-                    "notes": f"Rescheduled from {apt.id}",
+                    "action": "rescheduled",
+                    "previous_appointment_date": prev_date,
+                    "previous_start_time": prev_start_time,
+                    "previous_end_time": prev_end_time,
+                    "notes": apt.notes or "Rescheduled via Hospital Voice Agent",
                 },
             )
         except Exception as sync_err:
@@ -439,15 +550,15 @@ class AppointmentService:
 
         return BookingResult(
             success=True,
-            appointment_id=new_booking.appointment_id,
-            doctor_id=new_booking.doctor_id,
-            doctor_name=new_booking.doctor_name,
-            patient_id=new_booking.patient_id,
-            patient_name=new_booking.patient_name,
+            appointment_id=str(apt.id),
+            doctor_id=str(apt.doctor_id),
+            doctor_name=doctor_name,
+            patient_id=str(apt.patient_id),
+            patient_name=patient_name,
             appointment_date=str(new_date),
-            start_time=new_booking.start_time,
-            end_time=new_booking.end_time,
-            message=f"Appointment successfully rescheduled to {new_date} at {new_booking.start_time}.",
+            start_time=requested_slot_str,
+            end_time=end_slot_str,
+            message=f"Appointment successfully rescheduled to {new_date} at {_format_time_ampm(start_t)}.",
         )
 
     @staticmethod

@@ -949,23 +949,27 @@ async def handle_get_patient_appointments(
     if not params.include_past:
         query = query.where(Appointment.status != "cancelled")
 
-    query = query.order_by(Appointment.appointment_date, Appointment.start_time)
+    query = query.order_by(Appointment.appointment_date.desc(), Appointment.start_time.desc())
     result = await db.execute(query)
     appointments = result.scalars().all()
 
     appt_list = []
     for apt in appointments:
         doc_name = apt.doctor.user.full_name if apt.doctor and apt.doctor.user else "Doctor"
+        spec = apt.doctor.specialization if apt.doctor else "General"
         appt_list.append(
             {
                 "appointment_id": str(apt.id),
                 "doctor_id": str(apt.doctor_id),
                 "doctor_name": doc_name,
+                "specialization": spec,
                 "appointment_date": apt.appointment_date.isoformat(),
                 "start_time": apt.start_time.strftime("%H:%M"),
                 "end_time": apt.end_time.strftime("%H:%M"),
+                "formatted_time": apt.start_time.strftime("%I:%M %p").lstrip("0"),
                 "status": apt.status,
                 "notes": apt.notes,
+                "booked_at": apt.created_at.isoformat() if getattr(apt, "created_at", None) else None,
             }
         )
 

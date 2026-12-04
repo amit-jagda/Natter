@@ -268,7 +268,11 @@ class ConnectorSyncService:
                     await cls._style_google_sheet(client, spreadsheet_id, sheet_id, headers)
                     logger.info("Auto-created and styled Google Sheet %s (%s)", spreadsheet_id, tab_name)
 
-                # 4. Append the appointment data row
+                # 4. Sync appointment row(s) based on action:
+                #    - cancelled: mark latest active row for appointment_id as CANCELLED
+                #    - rescheduled: mark previous active row as CANCELLED, then append new CONFIRMED row
+                #    - created/default: update existing active row if present, else append
+                action = str(data.get("action") or "created").lower()
                 row_values = [
                     appointment_id,
                     patient_name,
@@ -276,25 +280,97 @@ class ConnectorSyncService:
                     f"Dr. {doctor_name}",
                     appointment_date,
                     time_display,
-                    str(data.get("status", "CONFIRMED")).upper(),
+                    "CANCELLED" if action == "cancelled" else str(data.get("status", "CONFIRMED")).upper(),
                     notes,
                 ]
 
-                append_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!A:H:append?valueInputOption=USER_ENTERED"
-                append_resp = await client.post(
-                    append_url,
-                    json={
-                        "range": f"{tab_name}!A:H",
-                        "majorDimension": "ROWS",
-                        "values": [row_values],
-                    },
-                    headers=headers,
-                )
-                if append_resp.status_code in (200, 201):
-                    logger.info("Google Sheets row appended successfully for appointment %s", appointment_id)
+                existing_row_num = None
+                if appointment_id:
+                    col_ag_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!A:G"
+                    col_ag_resp = await client.get(col_ag_url, headers=headers)
+                    if col_ag_resp.status_code == 200:
+                        col_vals = col_ag_resp.json().get("values", [])
+                        for idx, row in enumerate(col_vals):
+                            if idx == 0:
+                                continue
+                            if row and str(row[0]).strip() == str(appointment_id).strip():
+                                row_status = str(row[6]).strip().upper() if len(row) > 6 else ""
+                                if row_status != "CANCELLED":
+                                    existing_row_num = idx + 1
+
+                if action == "rescheduled":
+                    if existing_row_num is not None:
+                        cancel_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!G{existing_row_num}?valueInputOption=USER_ENTERED"
+                        await client.put(
+                            cancel_url,
+                            json={
+                                "range": f"{tab_name}!G{existing_row_num}",
+                                "majorDimension": "ROWS",
+                                "values": [["CANCELLED"]],
+                            },
+                            headers=headers,
+                        )
+                    append_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!A:H:append?valueInputOption=USER_ENTERED"
+                    sync_resp = await client.post(
+                        append_url,
+                        json={
+                            "range": f"{tab_name}!A:H",
+                            "majorDimension": "ROWS",
+                            "values": [row_values],
+                        },
+                        headers=headers,
+                    )
+                elif action == "cancelled":
+                    if existing_row_num is not None:
+                        cancel_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!G{existing_row_num}?valueInputOption=USER_ENTERED"
+                        sync_resp = await client.put(
+                            cancel_url,
+                            json={
+                                "range": f"{tab_name}!G{existing_row_num}",
+                                "majorDimension": "ROWS",
+                                "values": [["CANCELLED"]],
+                            },
+                            headers=headers,
+                        )
+                    else:
+                        append_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!A:H:append?valueInputOption=USER_ENTERED"
+                        sync_resp = await client.post(
+                            append_url,
+                            json={
+                                "range": f"{tab_name}!A:H",
+                                "majorDimension": "ROWS",
+                                "values": [row_values],
+                            },
+                            headers=headers,
+                        )
+                elif existing_row_num is not None:
+                    update_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!A{existing_row_num}:H{existing_row_num}?valueInputOption=USER_ENTERED"
+                    sync_resp = await client.put(
+                        update_url,
+                        json={
+                            "range": f"{tab_name}!A{existing_row_num}:H{existing_row_num}",
+                            "majorDimension": "ROWS",
+                            "values": [row_values],
+                        },
+                        headers=headers,
+                    )
+                else:
+                    append_url = f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/{tab_name}!A:H:append?valueInputOption=USER_ENTERED"
+                    sync_resp = await client.post(
+                        append_url,
+                        json={
+                            "range": f"{tab_name}!A:H",
+                            "majorDimension": "ROWS",
+                            "values": [row_values],
+                        },
+                        headers=headers,
+                    )
+
+                if sync_resp.status_code in (200, 201):
+                    logger.info("Google Sheets synced (%s) successfully for appointment %s", action, appointment_id)
                     return True, None
                 else:
-                    return False, f"Google Sheets API HTTP {append_resp.status_code}: {append_resp.text[:200]}"
+                    return False, f"Google Sheets API HTTP {sync_resp.status_code}: {sync_resp.text[:200]}"
         except Exception as exc:
             logger.error("Exception appending row to Google Sheets: %s", exc)
             return False, str(exc)
@@ -444,25 +520,69 @@ class ConnectorSyncService:
             "reminders": {
                 "useDefault": True,
             },
+            "extendedProperties": {
+                "private": {
+                    "appointment_id": str(appointment_id),
+                }
+            },
         }
+
+        action = str(data.get("action") or "created").lower()
+
+        async def _sync_calendar_event(
+            client: httpx.AsyncClient, token: str
+        ) -> httpx.Response:
+            auth_headers = {
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            }
+            existing_event_ids = []
+            if appointment_id:
+                search_url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events"
+                search_resp = await client.get(
+                    search_url,
+                    params={"privateExtendedProperty": f"appointment_id={appointment_id}"},
+                    headers=auth_headers,
+                )
+                if search_resp.status_code == 200:
+                    items = search_resp.json().get("items", [])
+                    existing_event_ids = [item.get("id") for item in items if item.get("id")]
+
+            if action == "cancelled":
+                last_resp = None
+                for ev_id in existing_event_ids:
+                    del_url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{ev_id}"
+                    last_resp = await client.delete(del_url, headers=auth_headers)
+                if last_resp is not None:
+                    return last_resp
+                # No existing event found; treat cancellation as already clean
+                return httpx.Response(200, json={"status": "deleted"})
+
+            if action == "rescheduled":
+                # Remove old event(s) from Google Calendar, then create the new rescheduled event
+                for ev_id in existing_event_ids:
+                    del_url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{ev_id}"
+                    await client.delete(del_url, headers=auth_headers)
+                create_url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events"
+                return await client.post(create_url, json=event_body, headers=auth_headers)
+
+            if existing_event_ids:
+                patch_url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events/{existing_event_ids[0]}"
+                return await client.patch(patch_url, json=event_body, headers=auth_headers)
+
+            create_url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events"
+            return await client.post(create_url, json=event_body, headers=auth_headers)
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
-                url = f"https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events"
-                resp = await client.post(
-                    url,
-                    json=event_body,
-                    headers={
-                        "Authorization": f"Bearer {access_token}",
-                        "Content-Type": "application/json",
-                    },
-                )
-                if resp.status_code in (200, 201):
-                    event_data = resp.json()
+                resp = await _sync_calendar_event(client, access_token)
+                if resp.status_code in (200, 201, 204):
+                    event_data = resp.json() if (resp.status_code != 204 and getattr(resp, "content", True)) else {}
                     logger.info(
-                        "Google Calendar event created successfully for appointment %s: %s",
+                        "Google Calendar event synced (%s) successfully for appointment %s: %s",
+                        action,
                         appointment_id,
-                        event_data.get("htmlLink"),
+                        event_data.get("htmlLink", "ok"),
                     )
                     return True, None
                 elif resp.status_code == 401:
@@ -485,15 +605,8 @@ class ConnectorSyncService:
                                     **(conn.credentials or {}),
                                     "access_token": new_token,
                                 }
-                                retry_resp = await client.post(
-                                    url,
-                                    json=event_body,
-                                    headers={
-                                        "Authorization": f"Bearer {new_token}",
-                                        "Content-Type": "application/json",
-                                    },
-                                )
-                                if retry_resp.status_code in (200, 201):
+                                retry_resp = await _sync_calendar_event(client, new_token)
+                                if retry_resp.status_code in (200, 201, 204):
                                     return True, None
 
                     return False, f"Google Calendar API returned HTTP 401 Unauthorized: {resp.text[:200]}"

@@ -5,12 +5,14 @@ accept inbound calls from callers, generate LiveKit room tokens,
 and handle conversational turns with interruption (barge-in).
 """
 
+import asyncio
 import logging
 import re
 import time
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import quote_plus
+from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
@@ -20,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adapters.llm.factory import get_llm_gateway
 from app.api.deps import get_current_tenant, get_current_user
 from app.core.config import settings
-from app.database.session import get_db
+from app.database.session import AsyncSessionLocal, get_db
 from app.models.doctor import Doctor
 from app.models.patient import Patient
 from app.models.tenant import Tenant
@@ -36,6 +38,72 @@ from app.services.twilio_service import twilio_service
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/telephony", tags=["Telephony & LiveKit Calling"])
+
+# In-flight Twilio turn tasks keyed by call_id so webhooks always respond <= 3.5s
+_PENDING_TWILIO_TURNS: Dict[str, asyncio.Task] = {}
+_TWILIO_TURN_SYNC_BUDGET_S = 3.5
+
+
+async def _run_twilio_turn_task(
+    *,
+    speech_result: str,
+    resolved_call_id: str,
+    resolved_tenant_id: str,
+    caller_phone: str,
+    session_messages: list,
+) -> Tuple[str, bool]:
+    """Execute orchestrator turn in its own DB session so it safely outlives HTTP redirect polls."""
+    try:
+        async with AsyncSessionLocal() as task_db:
+            turn_result = await conversation_orchestrator.execute_turn(
+                transcript=speech_result,
+                session_id=resolved_call_id,
+                tenant_id=resolved_tenant_id,
+                caller_number=caller_phone or "caller",
+                language="en",
+                tool_registry=healthcare_tool_registry,
+                db=task_db,
+            )
+            bot_reply = turn_result.response_text.strip()
+            closing_pattern = re.compile(
+                r"\b(goodbye|bye bye|bye for now|thank you bye|no thank you bye)\b",
+                re.IGNORECASE,
+            )
+            is_closing = (
+                turn_result.action_signal == "call_completed"
+                or bool(closing_pattern.search(speech_result.strip()))
+            )
+            return bot_reply, is_closing
+    except Exception as exc:
+        logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
+        try:
+            llm = get_llm_gateway()
+            llm_res = await llm.generate_response(session_messages)
+            return llm_res.text.strip(), False
+        except Exception:
+            return (
+                "Thank you for calling. Our hospital receptionist is available to assist you with appointment bookings and doctor schedules.",
+                False,
+            )
+
+
+def _build_twilio_redirect_poll_twiml(
+    effective_base_url: str,
+    call_id: str,
+    tenant_id: str,
+) -> str:
+    """Return immediate valid TwiML that pauses 2s and polls for the completed AI response."""
+    poll_url = (
+        f"{effective_base_url.rstrip('/')}/api/v1/telephony/twilio/turn/poll"
+        f"?call_id={quote_plus(call_id)}&tenant_id={quote_plus(tenant_id)}"
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        "<Response>\n"
+        '    <Pause length="2"/>\n'
+        f'    <Redirect method="POST">{xml_escape(poll_url)}</Redirect>\n'
+        "</Response>"
+    )
 
 
 class OutboundCallRequest(BaseModel):
@@ -197,7 +265,7 @@ async def process_telephony_turn(
 
     try:
         llm = get_llm_gateway()
-        llm_res = await llm.generate_response(session.get_messages())
+        llm_res = await llm.generate_response(session.messages)
         bot_reply = llm_res.text.strip()
     except Exception as exc:
         logger.warning(f"Telephony LLM fallback triggered: {exc}")
@@ -711,38 +779,59 @@ async def process_twilio_turn(
         if resolved_call_id in twilio_service._active_calls:
             twilio_service._active_calls[resolved_call_id]["tenant_id"] = resolved_tenant_id
 
+        tenant_twilio_cfg = await _resolve_twilio_config_for_turn(
+            db, resolved_tenant_id, resolved_call_id
+        )
+        use_strict_db = bool(tenant_twilio_cfg)
+        effective_base_url = ((tenant_twilio_cfg or {}).get("webhook_url") or base_url).rstrip("/")
+
         if speech_result:
-            turn_result = await conversation_orchestrator.execute_turn(
-                transcript=speech_result,
-                session_id=resolved_call_id,
-                tenant_id=resolved_tenant_id,
-                caller_number=caller_phone or "caller",
-                language="en",
-                tool_registry=healthcare_tool_registry,
-                db=db,
+            prev_task = _PENDING_TWILIO_TURNS.pop(resolved_call_id, None)
+            if prev_task and not prev_task.done():
+                prev_task.cancel()
+
+            turn_task = asyncio.create_task(
+                _run_twilio_turn_task(
+                    speech_result=speech_result,
+                    resolved_call_id=resolved_call_id,
+                    resolved_tenant_id=resolved_tenant_id,
+                    caller_phone=caller_phone,
+                    session_messages=session.messages,
+                )
             )
-            bot_reply = turn_result.response_text.strip()
-            closing_pattern = re.compile(r"\b(goodbye|bye bye|bye for now|thank you bye|no thank you bye)\b", re.IGNORECASE)
-            is_closing = (
-                turn_result.action_signal == "call_completed"
-                or bool(closing_pattern.search(speech_result.strip()))
-            )
+            _PENDING_TWILIO_TURNS[resolved_call_id] = turn_task
+
+            try:
+                bot_reply, is_closing = await asyncio.wait_for(
+                    asyncio.shield(turn_task),
+                    timeout=_TWILIO_TURN_SYNC_BUDGET_S,
+                )
+                _PENDING_TWILIO_TURNS.pop(resolved_call_id, None)
+            except asyncio.TimeoutError:
+                logger.info(
+                    "[TWILIO][TURN_REDIRECT] call_id=%s elapsed_ms=%.0f delegating to /turn/poll",
+                    resolved_call_id,
+                    (time.perf_counter() - turn_started) * 1000,
+                )
+                redirect_xml = _build_twilio_redirect_poll_twiml(
+                    effective_base_url, resolved_call_id, resolved_tenant_id
+                )
+                return Response(content=redirect_xml, media_type="application/xml")
         else:
             bot_reply = "I'm sorry, I did not catch that clearly. Could you please repeat? If you would like to book an appointment, please say yes or tell me which doctor or specialty you prefer."
     except Exception as exc:
         logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
         try:
             llm = get_llm_gateway()
-            llm_res = await llm.generate_response(session.get_messages())
+            llm_res = await llm.generate_response(session.messages)
             bot_reply = llm_res.text.strip()
         except Exception:
             bot_reply = "Thank you for calling. Our hospital receptionist is available to assist you with appointment bookings and doctor schedules."
-
-    tenant_twilio_cfg = await _resolve_twilio_config_for_turn(
-        db, resolved_tenant_id, resolved_call_id
-    )
-    use_strict_db = bool(tenant_twilio_cfg)
-    effective_base_url = ((tenant_twilio_cfg or {}).get("webhook_url") or base_url).rstrip("/")
+        tenant_twilio_cfg = await _resolve_twilio_config_for_turn(
+            db, resolved_tenant_id, resolved_call_id
+        )
+        use_strict_db = bool(tenant_twilio_cfg)
+        effective_base_url = ((tenant_twilio_cfg or {}).get("webhook_url") or base_url).rstrip("/")
 
     session.add_message("assistant", bot_reply)
     xml_content = twilio_service.generate_turn_twiml(
@@ -758,6 +847,66 @@ async def process_twilio_turn(
         "[TWILIO][TURN_OUT] call_id=%s elapsed_ms=%.0f closing=%s",
         resolved_call_id,
         (time.perf_counter() - turn_started) * 1000,
+        is_closing,
+    )
+    return Response(content=xml_content, media_type="application/xml")
+
+
+@router.api_route("/twilio/turn/poll", methods=["GET", "POST"], summary="Poll pending Twilio AI turn")
+async def poll_twilio_turn(
+    request: Request,
+    call_id: str = Query(...),
+    tenant_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Completes a turn that exceeded the 3.5s sync budget and returns the AI response TwiML."""
+    poll_started = time.perf_counter()
+    webhook_override = getattr(settings, "TWILIO_WEBHOOK_URL", None) or getattr(settings, "PUBLIC_URL", None)
+    if webhook_override:
+        base_url = webhook_override.rstrip("/")
+    else:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        base_url = f"{proto}://{request.url.netloc}".rstrip("/")
+
+    tenant_twilio_cfg = await _resolve_twilio_config_for_turn(db, tenant_id, call_id)
+    use_strict_db = bool(tenant_twilio_cfg)
+    effective_base_url = ((tenant_twilio_cfg or {}).get("webhook_url") or base_url).rstrip("/")
+
+    turn_task = _PENDING_TWILIO_TURNS.get(call_id)
+    if turn_task is None:
+        bot_reply = "I'm sorry, could you please repeat that?"
+        is_closing = False
+    else:
+        try:
+            bot_reply, is_closing = await asyncio.wait_for(
+                asyncio.shield(turn_task),
+                timeout=_TWILIO_TURN_SYNC_BUDGET_S,
+            )
+            _PENDING_TWILIO_TURNS.pop(call_id, None)
+        except asyncio.TimeoutError:
+            logger.info(
+                "[TWILIO][TURN_POLL_WAIT] call_id=%s elapsed_ms=%.0f still running",
+                call_id,
+                (time.perf_counter() - poll_started) * 1000,
+            )
+            redirect_xml = _build_twilio_redirect_poll_twiml(effective_base_url, call_id, tenant_id)
+            return Response(content=redirect_xml, media_type="application/xml")
+
+    session = session_store.get_or_create_session(call_id)
+    session.add_message("assistant", bot_reply)
+    xml_content = twilio_service.generate_turn_twiml(
+        call_id=call_id,
+        bot_reply=bot_reply,
+        callback_base_url=effective_base_url,
+        is_closing=is_closing,
+        tenant_id=tenant_id,
+        twilio_config=tenant_twilio_cfg,
+        strict_db_only=use_strict_db,
+    )
+    logger.info(
+        "[TWILIO][TURN_POLL_OUT] call_id=%s elapsed_ms=%.0f closing=%s",
+        call_id,
+        (time.perf_counter() - poll_started) * 1000,
         is_closing,
     )
     return Response(content=xml_content, media_type="application/xml")
