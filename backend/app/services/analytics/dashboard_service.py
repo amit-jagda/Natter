@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.analytics import CallAnalysis, CallRequest, CallSession
 from app.models.doctor import Doctor
@@ -29,6 +30,8 @@ from app.schemas.analytics import (
     SlotDemandMetric,
     TopIssueMetric,
     UnfulfilledDemandMetric,
+    UnresolvedCallItemSchema,
+    UnresolvedCallListResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -637,6 +640,330 @@ class DashboardAnalyticsService:
             analysis=session.analysis,  # type: ignore
             requests=session.requests,  # type: ignore
         )
+
+    @staticmethod
+    def _extract_caller_queries(transcript: str) -> List[str]:
+        """Extract individual caller utterances from a speaker-labeled transcript."""
+        queries: List[str] = []
+        if not transcript:
+            return queries
+        for line in transcript.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            lower = stripped.lower()
+            if lower.startswith("caller:") or lower.startswith("patient:") or lower.startswith("user:"):
+                text = stripped.split(":", 1)[1].strip()
+                if text:
+                    queries.append(text)
+        return queries
+
+    @staticmethod
+    def _classify_unresolved_session(s: CallSession) -> Tuple[bool, str, str]:
+        """Determine whether a CallSession is unresolved and return (is_unresolved, reason_code, label)."""
+        REASON_LABELS = {
+            "time_exceeded": "Time Exceeded / Dropped",
+            "ai_not_understood": "AI Could Not Understand",
+            "escalated": "Escalated to Staff",
+            "incomplete": "Incomplete Query",
+        }
+        meta = s.call_metadata if isinstance(s.call_metadata, dict) else {}
+        analysis = s.analysis
+        requests = list(getattr(s, "requests", None) or [])
+
+        # Explicit metadata override when resolved cleanly by AI
+        if meta.get("resolved_by_ai") is True and not meta.get("unresolved"):
+            return False, "", ""
+
+        # 1. Escalated
+        if (
+            s.status == "escalated"
+            or meta.get("unresolved_reason") == "escalated"
+            or (analysis and (analysis.resolution_status == "escalated" or analysis.escalation_required))
+        ):
+            return True, "escalated", REASON_LABELS["escalated"]
+
+        # 2. AI did not understand / clarification limit / fallback / low intent understanding
+        if (
+            meta.get("unresolved_reason") == "ai_not_understood"
+            or int(meta.get("clarification_count") or 0) >= 2
+            or (
+                analysis
+                and analysis.resolution_status in ("unresolved", "partially_resolved")
+                and isinstance(analysis.scores, dict)
+                and float(analysis.scores.get("intent_understanding") or 10.0) < 6.0
+            )
+            or (
+                analysis
+                and analysis.resolution_status in ("unresolved", "partially_resolved")
+                and any(
+                    isinstance(iss, dict) and iss.get("category") in ("misunderstanding", "unhelpful", "clarity")
+                    for iss in (analysis.issues or [])
+                )
+            )
+        ):
+            return True, "ai_not_understood", REASON_LABELS["ai_not_understood"]
+
+        # 3. Time exceeded / dropped mid-call
+        if (
+            meta.get("unresolved_reason") == "time_exceeded"
+            or (s.status in ("dropped", "failed") and s.duration_seconds >= 75)
+            or (
+                analysis
+                and analysis.resolution_status in ("unresolved", "partially_resolved")
+                and any(
+                    (r.failure_reason or "").lower() in ("caller_hung_up", "timeout", "time_exceeded", "dropped")
+                    for r in requests
+                )
+            )
+        ):
+            return True, "time_exceeded", REASON_LABELS["time_exceeded"]
+
+        # 4. General unresolved / partially_resolved / dropped / unfulfilled request
+        if (
+            meta.get("unresolved") is True
+            or s.status in ("dropped", "failed", "busy", "no-answer", "canceled")
+            or (analysis and analysis.resolution_status in ("unresolved", "partially_resolved"))
+            or any(not r.fulfilled for r in requests)
+        ):
+            reason = str(meta.get("unresolved_reason") or "incomplete")
+            if reason not in REASON_LABELS:
+                reason = "incomplete"
+            return True, reason, REASON_LABELS[reason]
+
+        # 5. Pending (unanalyzed) session where caller spoke but no booking/completion signal was reached
+        has_caller_speech = any(
+            line.strip().lower().startswith(("caller:", "patient:", "user:"))
+            for line in (s.transcript or "").splitlines()
+        )
+        if s.analysis_status == "pending" and has_caller_speech and not meta.get("resolved_by_ai"):
+            reason = "time_exceeded" if s.duration_seconds >= 80 else "incomplete"
+            return True, reason, REASON_LABELS[reason]
+
+        return False, "", ""
+
+    async def get_unresolved_calls(
+        self,
+        db: AsyncSession,
+        tenant_id: uuid.UUID,
+        page: int = 1,
+        size: int = 10,
+        reason: Optional[str] = "all",
+        review_status: Optional[str] = "all",
+        channel: Optional[str] = "all",
+        search: Optional[str] = None,
+        time_range: Optional[str] = "all",
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+    ) -> UnresolvedCallListResponse:
+        """List unresolved/dropped/not-understood calls with backend filtering and pagination."""
+        start_bound, end_bound, _ = _get_date_range_bounds(
+            time_range=time_range,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        query = (
+            select(CallSession)
+            .options(selectinload(CallSession.analysis), selectinload(CallSession.requests))
+            .where(CallSession.tenant_id == tenant_id)
+            .order_by(desc(CallSession.started_at))
+        )
+
+        if start_bound:
+            query = query.where(CallSession.started_at >= start_bound)
+        if end_bound:
+            query = query.where(CallSession.started_at <= end_bound)
+        if channel and channel != "all":
+            query = query.where(CallSession.channel == channel)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.outerjoin(CallSession.analysis).where(
+                (CallSession.session_id.ilike(term))
+                | (CallSession.caller_phone.ilike(term))
+                | (CallSession.transcript.ilike(term))
+                | (CallAnalysis.summary.ilike(term))
+                | (CallAnalysis.primary_intent.ilike(term))
+            )
+
+        res = await db.execute(query)
+        sessions = res.scalars().unique().all()
+
+        # Patient lookup by normalized 10-digit phone
+        patient_by_phone: Dict[str, str] = {}
+        try:
+            pat_res = await db.execute(
+                select(Patient.name, Patient.phone).where(Patient.tenant_id == tenant_id)
+            )
+            for p_name, p_phone in pat_res.all():
+                if p_phone and p_name:
+                    digits = "".join(ch for ch in str(p_phone) if ch.isdigit())[-10:]
+                    if digits:
+                        patient_by_phone[digits] = p_name.strip()
+        except Exception as e:
+            logger.warning(f"Failed to load patient lookup: {e}")
+
+        all_unresolved: List[UnresolvedCallItemSchema] = []
+        reason_counts: Dict[str, int] = {
+            "all": 0,
+            "open": 0,
+            "reviewed": 0,
+            "time_exceeded": 0,
+            "ai_not_understood": 0,
+            "escalated": 0,
+            "incomplete": 0,
+        }
+
+        for s in sessions:
+            is_unres, reason_code, reason_label = self._classify_unresolved_session(s)
+            if not is_unres:
+                continue
+
+            meta = s.call_metadata if isinstance(s.call_metadata, dict) else {}
+            analysis = s.analysis
+            staff_resolved = bool(meta.get("staff_resolved", False))
+            staff_note = meta.get("staff_note")
+
+            reason_counts["all"] += 1
+            reason_counts[reason_code] = reason_counts.get(reason_code, 0) + 1
+            if staff_resolved:
+                reason_counts["reviewed"] += 1
+            else:
+                reason_counts["open"] += 1
+
+            # 1. Extract mobile number & patient name from transcript FIRST
+            caller_lines_text = " ".join(self._extract_caller_queries(s.transcript or ""))
+            transcript_phone: Optional[str] = None
+            if caller_lines_text:
+                compact_caller = re.sub(r"[\s\-]+", "", caller_lines_text)
+                phone_match = re.search(r"([6-9]\d{9})", compact_caller)
+                if phone_match:
+                    transcript_phone = phone_match.group(1)
+
+            effective_phone: Optional[str] = transcript_phone or s.caller_phone or s.dialed_number
+
+            # 2. Extract patient name from transcript FIRST
+            resolved_patient_name: Optional[str] = None
+            transcript_search_text = caller_lines_text or (s.transcript or "")
+            if transcript_search_text:
+                name_patterns = [
+                    r"(?:my name is|patient name is|name is|mera naam|i am|this is)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)",
+                ]
+                blacklist = {
+                    "doctor", "dr", "assistant", "calling", "interested", "looking",
+                    "here", "doing", "well", "fine", "good", "sorry", "available",
+                    "ready", "speaking", "patient", "booking", "appointment",
+                }
+                for pat in name_patterns:
+                    name_match = re.search(pat, transcript_search_text, re.IGNORECASE)
+                    if name_match:
+                        candidate = name_match.group(1).split("\n")[0].strip()
+                        words = candidate.lower().split()
+                        if words and not any(w in blacklist for w in words):
+                            resolved_patient_name = candidate.title()
+                            break
+
+            if not resolved_patient_name and s.transcript:
+                asst_match = re.search(
+                    r"(?:name as|recorded your name as|for)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)",
+                    s.transcript,
+                )
+                if asst_match:
+                    candidate = asst_match.group(1).strip()
+                    if candidate.lower() not in {"patient", "doctor", "today", "tomorrow"}:
+                        resolved_patient_name = candidate
+
+            # 3. Fallback to registered patient lookup / metadata if not found in transcript
+            if not resolved_patient_name and effective_phone:
+                caller_digits = "".join(ch for ch in str(effective_phone) if ch.isdigit())[-10:]
+                if caller_digits in patient_by_phone:
+                    resolved_patient_name = patient_by_phone[caller_digits]
+            if not resolved_patient_name and meta:
+                resolved_patient_name = meta.get("patient_name") or meta.get("caller_name")
+            if not resolved_patient_name and analysis and isinstance(analysis.raw_analysis, dict):
+                resolved_patient_name = analysis.raw_analysis.get("patient_name")
+            if not resolved_patient_name:
+                resolved_patient_name = "Patient" if effective_phone else "Unknown Patient"
+
+            user_queries = self._extract_caller_queries(s.transcript or "")
+            last_query = user_queries[-1] if user_queries else None
+            summary_text = (analysis.summary if analysis and analysis.summary else None) or last_query
+
+            all_unresolved.append(
+                UnresolvedCallItemSchema(
+                    id=s.id,
+                    session_id=s.session_id,
+                    caller_phone=effective_phone,
+                    patient_name=resolved_patient_name,
+                    channel=s.channel,
+                    duration_seconds=s.duration_seconds,
+                    started_at=s.started_at,
+                    status=s.status,
+                    analysis_status=s.analysis_status,
+                    unresolved_reason=reason_code,
+                    unresolved_reason_label=reason_label,
+                    user_queries=user_queries,
+                    last_user_query=last_query,
+                    summary=summary_text,
+                    resolution_status=analysis.resolution_status if analysis else None,
+                    primary_intent=analysis.primary_intent if analysis else None,
+                    language=analysis.language if analysis else None,
+                    staff_resolved=staff_resolved,
+                    staff_note=staff_note,
+                )
+            )
+
+        # Apply backend reason and review_status filters
+        filtered = all_unresolved
+        if reason and reason != "all":
+            filtered = [item for item in filtered if item.unresolved_reason == reason]
+        if review_status == "open":
+            filtered = [item for item in filtered if not item.staff_resolved]
+        elif review_status == "reviewed":
+            filtered = [item for item in filtered if item.staff_resolved]
+
+        total = len(filtered)
+        total_pages = max(1, math.ceil(total / size)) if size > 0 else 1
+        safe_page = min(page, total_pages)
+        offset = (safe_page - 1) * size
+        paged_items = filtered[offset : offset + size]
+
+        return UnresolvedCallListResponse(
+            items=paged_items,
+            total=total,
+            page=safe_page,
+            size=size,
+            total_pages=total_pages,
+            reason_counts=reason_counts,
+        )
+
+    async def set_unresolved_call_review(
+        self,
+        db: AsyncSession,
+        tenant_id: uuid.UUID,
+        call_id: uuid.UUID,
+        resolved: bool = True,
+        staff_note: Optional[str] = None,
+    ) -> bool:
+        """Mark or unmark an unresolved call as reviewed/resolved by hospital staff."""
+        stmt = (
+            select(CallSession)
+            .where(CallSession.id == call_id)
+            .where(CallSession.tenant_id == tenant_id)
+        )
+        res = await db.execute(stmt)
+        session = res.scalar_one_or_none()
+        if not session:
+            return False
+        meta = dict(session.call_metadata or {})
+        meta["staff_resolved"] = bool(resolved)
+        if staff_note is not None:
+            meta["staff_note"] = staff_note.strip()
+        meta["staff_resolved_at"] = datetime.now(timezone.utc).isoformat() if resolved else None
+        session.call_metadata = meta
+        flag_modified(session, "call_metadata")
+        await db.commit()
+        return True
 
 
 # Global singleton dashboard service

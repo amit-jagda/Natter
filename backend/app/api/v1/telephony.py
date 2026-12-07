@@ -28,6 +28,7 @@ from app.models.patient import Patient
 from app.models.tenant import Tenant
 from app.models.twilio_config import TwilioConfig
 from app.models.user import User
+from app.services.analytics.session_logger import record_or_update_session
 from app.services.conversation.orchestrator import conversation_orchestrator
 from app.services.exotel_service import exotel_service
 from app.services.livekit_service import livekit_telephony_service
@@ -42,6 +43,98 @@ router = APIRouter(prefix="/telephony", tags=["Telephony & LiveKit Calling"])
 # In-flight Twilio turn tasks keyed by call_id so webhooks always respond <= 3.5s
 _PENDING_TWILIO_TURNS: Dict[str, asyncio.Task] = {}
 _TWILIO_TURN_SYNC_BUDGET_S = 3.5
+
+
+def _format_twilio_session_transcript(messages: list) -> str:
+    """Format session messages into speaker-labeled transcript lines for CallSession."""
+    lines = []
+    for msg in messages:
+        role = getattr(msg, "role", None)
+        content = (getattr(msg, "content", None) or "").strip()
+        if not content:
+            continue
+        if role == "user":
+            lines.append(f"Caller: {content}")
+        elif role == "assistant":
+            lines.append(f"Assistant: {content}")
+    return "\n".join(lines)
+
+
+async def _sync_twilio_call_session(
+    *,
+    db: Optional[AsyncSession],
+    call_id: str,
+    tenant_id: Optional[str],
+    caller_phone: Optional[str] = None,
+    dialed_number: Optional[str] = None,
+    status: str = "in_progress",
+    duration_seconds: Optional[int] = None,
+    action_signal: Optional[str] = None,
+    clarification_count: int = 0,
+    had_error: bool = False,
+    is_closing: bool = False,
+) -> None:
+    """Persist live Twilio call transcript & resolution metadata into CallSession."""
+    if not db or not tenant_id or tenant_id == "default":
+        return
+    try:
+        session = session_store.get_or_create_session(call_id)
+        transcript = _format_twilio_session_transcript(session.messages)
+        call_meta_src = twilio_service._active_calls.get(call_id, {})
+        resolved_phone = caller_phone or call_meta_src.get("patient_phone") or ""
+        patient_name = call_meta_src.get("patient_name")
+
+        # Track seen action signals in active_calls dict for accurate call-end classification
+        signals = list(call_meta_src.get("action_signals") or [])
+        if action_signal and action_signal not in signals:
+            signals.append(action_signal)
+            if call_id in twilio_service._active_calls:
+                twilio_service._active_calls[call_id]["action_signals"] = signals
+
+        resolved_signals = {"appointment_booked", "appointment_rescheduled", "appointment_cancelled", "call_completed"}
+        has_terminal_resolution = bool(set(signals) & resolved_signals) or is_closing
+        has_user_speech = any(getattr(m, "role", None) == "user" for m in session.messages)
+
+        unresolved = False
+        unresolved_reason: Optional[str] = None
+        if action_signal == "escalate_to_human" or "escalate_to_human" in signals or status == "escalated":
+            unresolved = True
+            unresolved_reason = "escalated"
+        elif had_error or clarification_count >= 2:
+            unresolved = True
+            unresolved_reason = "ai_not_understood"
+        elif status in ("dropped", "failed", "busy", "no-answer", "canceled"):
+            unresolved = True
+            unresolved_reason = "time_exceeded" if (duration_seconds or 0) >= 80 else "incomplete"
+        elif status == "completed" and has_user_speech and not has_terminal_resolution:
+            unresolved = True
+            unresolved_reason = "time_exceeded" if (duration_seconds or 0) >= 80 else "incomplete"
+
+        meta: Dict[str, Any] = {
+            "action_signals": signals,
+            "clarification_count": clarification_count,
+            "resolved_by_ai": has_terminal_resolution and not unresolved,
+            "unresolved": unresolved,
+        }
+        if unresolved_reason:
+            meta["unresolved_reason"] = unresolved_reason
+        if patient_name and patient_name != "Patient":
+            meta["patient_name"] = patient_name
+
+        await record_or_update_session(
+            db=db,
+            session_id=call_id,
+            tenant_id=tenant_id,
+            transcript=transcript,
+            caller_phone=resolved_phone or None,
+            dialed_number=dialed_number,
+            channel="twilio_phone",
+            status=status,
+            duration_seconds=duration_seconds,
+            call_metadata=meta,
+        )
+    except Exception as log_err:
+        logger.warning("[TWILIO][SESSION_LOG] Non-blocking error logging call %s: %s", call_id, log_err)
 
 
 async def _run_twilio_turn_task(
@@ -73,9 +166,39 @@ async def _run_twilio_turn_task(
                 turn_result.action_signal == "call_completed"
                 or bool(closing_pattern.search(speech_result.strip()))
             )
+            session = session_store.get_or_create_session(resolved_call_id)
+            clarification_cnt = getattr(session, "clarification_count", 0)
+            turn_status = (
+                "escalated"
+                if turn_result.action_signal == "escalate_to_human"
+                else ("completed" if is_closing else "in_progress")
+            )
+            session.add_message("assistant", bot_reply)
+            await _sync_twilio_call_session(
+                db=task_db,
+                call_id=resolved_call_id,
+                tenant_id=resolved_tenant_id,
+                caller_phone=caller_phone,
+                status=turn_status,
+                action_signal=turn_result.action_signal,
+                clarification_count=clarification_cnt,
+                is_closing=is_closing,
+            )
             return bot_reply, is_closing
     except Exception as exc:
         logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
+        try:
+            async with AsyncSessionLocal() as err_db:
+                await _sync_twilio_call_session(
+                    db=err_db,
+                    call_id=resolved_call_id,
+                    tenant_id=resolved_tenant_id,
+                    caller_phone=caller_phone,
+                    status="in_progress",
+                    had_error=True,
+                )
+        except Exception:
+            pass
         try:
             llm = get_llm_gateway()
             llm_res = await llm.generate_response(session_messages)
@@ -279,7 +402,8 @@ async def process_telephony_turn(
         else:
             bot_reply = f"Thank you for sharing that. I have noted: '{payload.message}'. How else may I assist you with your hospital visit?"
 
-    session.add_message("assistant", bot_reply)
+    if not session.messages or getattr(session.messages[-1], "content", None) != bot_reply:
+        session.add_message("assistant", bot_reply)
     return {"call_id": payload.call_id, "reply": bot_reply}
 
 
@@ -677,6 +801,14 @@ async def get_initial_twiml(
         session.add_message("system", f"Outbound call connected to {resolved_patient}.")
 
     session.add_message("assistant", greeting_text)
+    await _sync_twilio_call_session(
+        db=db,
+        call_id=resolved_call_id,
+        tenant_id=resolved_tenant_id,
+        caller_phone=caller_phone,
+        dialed_number=runtime_cfg.get("phone_number"),
+        status="in_progress",
+    )
 
     logger.info(
         "[TWILIO][TWIML] call_id=%s tenant=%s voice=%s lang=%s base_url=%s",
@@ -819,6 +951,15 @@ async def process_twilio_turn(
                 return Response(content=redirect_xml, media_type="application/xml")
         else:
             bot_reply = "I'm sorry, I did not catch that clearly. Could you please repeat? If you would like to book an appointment, please say yes or tell me which doctor or specialty you prefer."
+            session.add_message("assistant", bot_reply)
+            await _sync_twilio_call_session(
+                db=db,
+                call_id=resolved_call_id,
+                tenant_id=resolved_tenant_id,
+                caller_phone=caller_phone,
+                status="completed" if str(form_data.get("CallStatus", "")).lower() == "completed" else "in_progress",
+                had_error=not speech_result and str(form_data.get("CallStatus", "")).lower() != "completed",
+            )
     except Exception as exc:
         logger.warning(f"Twilio AI Voice Agent turn error, using LLM fallback: {exc}")
         try:
@@ -833,7 +974,8 @@ async def process_twilio_turn(
         use_strict_db = bool(tenant_twilio_cfg)
         effective_base_url = ((tenant_twilio_cfg or {}).get("webhook_url") or base_url).rstrip("/")
 
-    session.add_message("assistant", bot_reply)
+    if not session.messages or getattr(session.messages[-1], "content", None) != bot_reply:
+        session.add_message("assistant", bot_reply)
     xml_content = twilio_service.generate_turn_twiml(
         call_id=resolved_call_id,
         bot_reply=bot_reply,
@@ -843,11 +985,14 @@ async def process_twilio_turn(
         twilio_config=tenant_twilio_cfg,
         strict_db_only=use_strict_db,
     )
+    if is_closing and resolved_call_id in twilio_service._active_calls:
+        twilio_service._active_calls[resolved_call_id]["backend_closing"] = True
     logger.info(
-        "[TWILIO][TURN_OUT] call_id=%s elapsed_ms=%.0f closing=%s",
+        "[TWILIO][TURN_OUT] call_id=%s elapsed_ms=%.0f closing=%s twiml_action=%s",
         resolved_call_id,
         (time.perf_counter() - turn_started) * 1000,
         is_closing,
+        "HANGUP" if is_closing else "GATHER",
     )
     return Response(content=xml_content, media_type="application/xml")
 
@@ -893,7 +1038,8 @@ async def poll_twilio_turn(
             return Response(content=redirect_xml, media_type="application/xml")
 
     session = session_store.get_or_create_session(call_id)
-    session.add_message("assistant", bot_reply)
+    if not session.messages or getattr(session.messages[-1], "content", None) != bot_reply:
+        session.add_message("assistant", bot_reply)
     xml_content = twilio_service.generate_turn_twiml(
         call_id=call_id,
         bot_reply=bot_reply,
@@ -903,11 +1049,14 @@ async def poll_twilio_turn(
         twilio_config=tenant_twilio_cfg,
         strict_db_only=use_strict_db,
     )
+    if is_closing and call_id in twilio_service._active_calls:
+        twilio_service._active_calls[call_id]["backend_closing"] = True
     logger.info(
-        "[TWILIO][TURN_POLL_OUT] call_id=%s elapsed_ms=%.0f closing=%s",
+        "[TWILIO][TURN_POLL_OUT] call_id=%s elapsed_ms=%.0f closing=%s twiml_action=%s",
         call_id,
         (time.perf_counter() - poll_started) * 1000,
         is_closing,
+        "HANGUP" if is_closing else "GATHER",
     )
     return Response(content=xml_content, media_type="application/xml")
 
@@ -916,12 +1065,58 @@ async def poll_twilio_turn(
 async def twilio_status_callback(
     request: Request,
     call_id: str = Query(...),
+    tenant_id: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Captures Twilio call lifecycle events (initiated, ringing, answered, completed)."""
     form_data = await request.form()
-    call_status = str(form_data.get("CallStatus", "unknown"))
+    call_status = str(form_data.get("CallStatus", "unknown")).lower()
+    raw_duration = form_data.get("CallDuration") or form_data.get("Duration")
+    try:
+        call_duration = int(raw_duration) if raw_duration is not None else None
+    except (TypeError, ValueError):
+        call_duration = None
     twilio_service.update_call_status(call_id, call_status)
-    logger.info(f"Twilio status callback: Call {call_id} -> {call_status}")
+    resolved_tenant = tenant_id or twilio_service._active_calls.get(call_id, {}).get("tenant_id")
+    mapped_status = (
+        "dropped"
+        if call_status in ("failed", "busy", "no-answer", "canceled")
+        else ("completed" if call_status == "completed" else "in_progress")
+    )
+    if resolved_tenant and call_status in ("completed", "failed", "busy", "no-answer", "canceled"):
+        await _sync_twilio_call_session(
+            db=db,
+            call_id=call_id,
+            tenant_id=resolved_tenant,
+            status=mapped_status,
+            duration_seconds=call_duration,
+        )
+    logger.info(
+        "[TWILIO][CALL_ENDED] call_id=%s call_status=%s duration_s=%s error_code=%s error_msg=%s sip_code=%s form_keys=%s",
+        call_id,
+        call_status,
+        call_duration,
+        form_data.get("ErrorCode"),
+        form_data.get("ErrorMessage"),
+        form_data.get("SipResponseCode"),
+        list(form_data.keys()),
+    )
+    was_backend_closing = bool(
+        twilio_service._active_calls.get(call_id, {}).get("backend_closing")
+    )
+    cutoff_source = (
+        "BACKEND_CLOSING_HANGUP"
+        if was_backend_closing
+        else "TWILIO_EXTERNAL_OR_CALLER_HANGUP"
+    )
+    logger.warning(
+        "[TWILIO][CALL_CUTOFF_SOURCE] call_id=%s source=%s call_status=%s duration_s=%s backend_sent_hangup=%s",
+        call_id,
+        cutoff_source,
+        call_status,
+        call_duration,
+        was_backend_closing,
+    )
     return {"status": "ok", "call_id": call_id, "call_status": call_status}
 
 

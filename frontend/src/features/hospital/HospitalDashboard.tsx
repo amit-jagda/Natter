@@ -52,6 +52,7 @@ import { UsersTab } from "./components/UsersTab";
 import { DutyRosterDashboard } from "./components/DutyRosterDashboard";
 import { ConnectorsTab } from "./components/ConnectorsTab";
 import { AnalyticsTab } from "./components/AnalyticsTab";
+import { UnresolvedCallsTab } from "./components/UnresolvedCallsTab";
 import { AgentConfigTab } from "./components/AgentConfigTab";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
@@ -67,7 +68,7 @@ const DAYS_OF_WEEK = [
 
 const SLOT_DURATIONS = [15, 30, 45, 60];
 
-type TabType = "dashboard" | "doctors" | "patients" | "users" | "voice" | "profile" | "connectors" | "analytics" | "settings";
+type TabType = "dashboard" | "doctors" | "patients" | "users" | "voice" | "profile" | "connectors" | "analytics" | "unresolved" | "settings";
 
 export const HospitalDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -107,7 +108,7 @@ export const HospitalDashboard: React.FC = () => {
       setActiveTab("voice");
     } else if (
       tabParam &&
-      ["dashboard", "doctors", "patients", "users", "voice", "profile", "connectors", "analytics", "settings"].includes(tabParam)
+      ["dashboard", "doctors", "patients", "users", "voice", "profile", "connectors", "analytics", "unresolved", "settings"].includes(tabParam)
     ) {
       setActiveTab(tabParam as TabType);
     }
@@ -1182,6 +1183,13 @@ export const HospitalDashboard: React.FC = () => {
             <path d="M3 3v18h18M7 15v3M12 9v9M17 5v13" />
           </svg>
         );
+      case "unresolved":
+        return (
+          <svg {...props}>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v4M12 16h.01" />
+          </svg>
+        );
       case "doctors":
         return (
           <svg {...props}>
@@ -1236,6 +1244,7 @@ export const HospitalDashboard: React.FC = () => {
       items: [
         { id: "dashboard", label: "Dashboard" },
         { id: "analytics", label: "Performance" },
+        { id: "unresolved", label: "Unresolved calls" },
       ],
     },
     {
@@ -1260,6 +1269,7 @@ export const HospitalDashboard: React.FC = () => {
   const TAB_TITLES: Record<TabType, string> = {
     dashboard: "Dashboard",
     analytics: "Performance",
+    unresolved: "Unresolved calls",
     doctors: "Doctors & shifts",
     patients: "Patient details",
     voice: "Voice AI studio",
@@ -1444,6 +1454,7 @@ export const HospitalDashboard: React.FC = () => {
                 {activeTab === "profile" && "Hospital profile"}
                 {activeTab === "connectors" && "Connectors"}
                 {activeTab === "analytics" && "Performance"}
+                {activeTab === "unresolved" && "Unresolved calls"}
                 {activeTab === "settings" && "Configuration"}
               </h1>
               {activeTab !== "connectors" && (
@@ -1455,6 +1466,7 @@ export const HospitalDashboard: React.FC = () => {
                   {activeTab === "voice" && "Local simulator & Twilio cloud calling setup"}
                   {activeTab === "profile" && "Contact lines, location and clinic operating hours"}
                   {activeTab === "analytics" && "Call intelligence, quality scores, and operational insights"}
+                  {activeTab === "unresolved" && "Calls where caller queries timed out, dropped, or were not understood by AI"}
                   {activeTab === "settings" && "Prompt sections, registration mode and calling number"}
                 </p>
               )}
@@ -1529,6 +1541,7 @@ export const HospitalDashboard: React.FC = () => {
                 activeTab === "users" ||
                 activeTab === "voice" ||
                 activeTab === "analytics" ||
+                activeTab === "unresolved" ||
                 activeTab === "settings") && (
                 <div
                   ref={setHeaderActionsPortalNode}
@@ -2608,6 +2621,13 @@ export const HospitalDashboard: React.FC = () => {
             <AnalyticsTab
               tenant={tenant}
               isOperator={isOperator}
+              showToast={showToast}
+              portalContainer={headerActionsPortalNode}
+            />
+          )}
+
+          {activeTab === "unresolved" && (
+            <UnresolvedCallsTab
               showToast={showToast}
               portalContainer={headerActionsPortalNode}
             />

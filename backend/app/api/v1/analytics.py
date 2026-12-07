@@ -22,6 +22,8 @@ from app.schemas.analytics import (
     CallDetailResponse,
     CallListResponse,
     DashboardMetricsResponse,
+    ResolveUnresolvedCallRequest,
+    UnresolvedCallListResponse,
 )
 from app.services.analytics.call_analyzer import (
     call_analyzer_service,
@@ -81,6 +83,66 @@ async def list_calls(
         start_date=start_date,
         end_date=end_date,
     )
+
+
+@router.get(
+    "/unresolved-calls",
+    response_model=UnresolvedCallListResponse,
+    summary="List unresolved, dropped, timed-out, or misunderstood calls with backend filtering and pagination",
+)
+async def list_unresolved_calls(
+    page: int = Query(1, ge=1, description="Page number"),
+    size: int = Query(10, ge=1, le=100, description="Items per page"),
+    reason: Optional[str] = Query("all", description="all, time_exceeded, ai_not_understood, escalated, incomplete"),
+    review_status: Optional[str] = Query("all", description="all, open, reviewed"),
+    channel: Optional[str] = Query("all", description="all, twilio_phone, voice_playground"),
+    search: Optional[str] = Query(None, description="Search phone, session_id, transcript, or summary"),
+    time_range: Optional[str] = Query("all", description="today, 7d, 30d, all"),
+    start_date: Optional[str] = Query(None, description="Custom start date (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="Custom end date (YYYY-MM-DD)"),
+    tenant: Tenant = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+) -> UnresolvedCallListResponse:
+    """Returns paginated unresolved calls filtered on the backend."""
+    return await dashboard_analytics_service.get_unresolved_calls(
+        db=db,
+        tenant_id=tenant.id,
+        page=page,
+        size=size,
+        reason=reason,
+        review_status=review_status,
+        channel=channel,
+        search=search,
+        time_range=time_range,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+
+@router.api_route(
+    "/unresolved-calls/{call_id}/resolve",
+    methods=["PATCH", "POST"],
+    summary="Mark or unmark an unresolved call as reviewed/resolved by staff",
+)
+async def resolve_unresolved_call(
+    call_id: uuid.UUID,
+    payload: ResolveUnresolvedCallRequest,
+    tenant: Tenant = Depends(get_current_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    updated = await dashboard_analytics_service.set_unresolved_call_review(
+        db=db,
+        tenant_id=tenant.id,
+        call_id=call_id,
+        resolved=payload.resolved,
+        staff_note=payload.staff_note,
+    )
+    if not updated:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Call session '{call_id}' not found.",
+        )
+    return {"status": "ok", "call_id": str(call_id), "resolved": payload.resolved}
 
 
 @router.get(

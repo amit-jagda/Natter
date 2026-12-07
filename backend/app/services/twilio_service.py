@@ -218,6 +218,14 @@ class TwilioTelephonyService:
             "Url": target_call_url,
         }
 
+        logger.info(
+            "[TWILIO][CREATE_CALL_REQ] call_id=%s to=%s from=%s has_time_limit=%s url=%s",
+            call_id,
+            to_e164,
+            from_e164,
+            "TimeLimit" in data,
+            target_call_url,
+        )
         try:
             async with httpx.AsyncClient(timeout=self.http_timeout) as client:
                 res = await client.post(

@@ -139,6 +139,42 @@ class CallListResponse(BaseModel):
     total_pages: int = 1
 
 
+class UnresolvedCallItemSchema(BaseModel):
+    id: uuid.UUID
+    session_id: str
+    caller_phone: Optional[str] = None
+    patient_name: Optional[str] = None
+    channel: str
+    duration_seconds: int
+    started_at: datetime
+    status: str
+    analysis_status: str
+    unresolved_reason: str
+    unresolved_reason_label: str
+    user_queries: List[str] = Field(default_factory=list)
+    last_user_query: Optional[str] = None
+    summary: Optional[str] = None
+    resolution_status: Optional[str] = None
+    primary_intent: Optional[str] = None
+    language: Optional[str] = None
+    staff_resolved: bool = False
+    staff_note: Optional[str] = None
+
+
+class UnresolvedCallListResponse(BaseModel):
+    items: List[UnresolvedCallItemSchema]
+    total: int
+    page: int
+    size: int
+    total_pages: int = 1
+    reason_counts: Dict[str, int] = Field(default_factory=dict)
+
+
+class ResolveUnresolvedCallRequest(BaseModel):
+    resolved: bool = True
+    staff_note: Optional[str] = None
+
+
 class DoctorDemandMetric(BaseModel):
     name: str
     specialty: Optional[str] = "General Physician"
