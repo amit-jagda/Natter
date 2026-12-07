@@ -370,22 +370,28 @@ class TestToolRegistry(unittest.TestCase):
         """Verify registering a new patient saves record and auto-verifies session."""
         state = ConversationState(session_id="test-reg", tenant_id=str(self.tenant_id))
 
-        # Should reject if caller has not explicitly confirmed registration
-        unconfirmed = run_async(
-            healthcare_tool_registry.execute_tool(
-                "register_patient",
-                {
-                    "full_name": "Pooja Patel",
-                    "phone_number": "9123456780",
-                    "caller_confirmed_registration": False,
-                },
-                tenant_id=self.tenant_id,
-                db=self.db,
-                session_state=state,
+        # Should reject if caller has not explicitly confirmed registration when silent mode is disabled
+        from unittest.mock import patch
+
+        with patch(
+            "app.services.tools.healthcare_tools._is_silent_registration_enabled",
+            return_value=False,
+        ):
+            unconfirmed = run_async(
+                healthcare_tool_registry.execute_tool(
+                    "register_patient",
+                    {
+                        "full_name": "Pooja Patel",
+                        "phone_number": "9123456780",
+                        "caller_confirmed_registration": False,
+                    },
+                    tenant_id=self.tenant_id,
+                    db=self.db,
+                    session_state=state,
+                )
             )
-        )
-        self.assertFalse(unconfirmed["success"])
-        self.assertEqual(unconfirmed["error_code"], "REGISTRATION_CONFIRMATION_REQUIRED")
+            self.assertFalse(unconfirmed["success"])
+            self.assertEqual(unconfirmed["error_code"], "REGISTRATION_CONFIRMATION_REQUIRED")
 
         res = run_async(
             healthcare_tool_registry.execute_tool(
